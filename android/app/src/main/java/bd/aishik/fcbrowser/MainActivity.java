@@ -82,6 +82,11 @@ public class MainActivity extends Activity {
                 if (!docStart && url != null && url.contains(SITE)) v.evaluateJavascript(INJECT, null);
                 if (!docStart && url != null && url.contains(EVERIFY)) v.evaluateJavascript(INJECT_EV, null);
             }
+            // a second chance after the page is loaded (the helper starts only once: window.__dhInj)
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                if (url != null && url.contains(SITE)) v.evaluateJavascript(INJECT, null);
+            }
         });
         // new tabs (preview, everify): fc.bhata pages open here, everything else in the phone's browser
         web.setWebChromeClient(new WebChromeClient() {
