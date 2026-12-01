@@ -74,6 +74,10 @@
   };
   chrome.storage = {local, onChanged: {addListener: fn => listeners.push(fn), removeListener: fn => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }}};
 
+  // FC Browser (Android app): window.print() goes to Android's print system
+  const app = window.FCApp || (window.parent && window.parent.FCApp);
+  if (app && app.print) window.print = () => app.print('<!doctype html>' + document.documentElement.outerHTML);
+
   // ───────── messages (bg.js) ─────────
   const msgListeners = [];
   // what bg.js does, done in the top page

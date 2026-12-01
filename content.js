@@ -1004,6 +1004,8 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
 <td>${esc(x.village || '—')}${x.ward ? ` · ওয়ার্ড ${esc(x.ward)}` : ''}<div class="en">${esc(x.col || '')}</div></td>
 <td>${memb(x)}</td><td>${comment(x)}</td><td>${prob(x.checked)}</td></tr>`).join('')}
 </tbody></table></body></html>`;
+    // FC Browser (the Android app): its own print system takes the page
+    if (window.FCApp && window.FCApp.print) { window.FCApp.print(html); return; }
     // print from a hidden frame in this tab
     document.getElementById('dh-print-frame')?.remove();
     const fr = document.createElement('iframe');

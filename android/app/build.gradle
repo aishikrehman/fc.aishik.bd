@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'bd.aishik.fcbrowser'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'bd.aishik.fcbrowser'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies { implementation 'androidx.webkit:webkit:1.11.0' }
