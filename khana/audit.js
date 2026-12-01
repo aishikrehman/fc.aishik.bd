@@ -11,6 +11,7 @@
   // application's own data: shown on this page, but left out of the print, the row marks and the যাচাই comment
   const NOT_DATA = new Set(['KN-120', 'KN-127', 'KN-133', 'KN-060', 'KN-124']);
   let notes = {};   // 📝 notes written in the list's চেক column (kn_notes)
+  let done = {}, tags = {};   // 🔒 permanent marks (kn_done) and 🏷 reasons (kn_tags) — the same ones as the list's চেক column
   let settings = {...R.DEFAULTS}, apps = {}, batchFlags = {}, selected = null, fresh = new Set();
   const store = chrome.storage.local;
 
@@ -20,8 +21,8 @@
 
   // ───────────── storage ─────────────
   async function load() {
-    const d = await store.get(['kn_settings', 'kn_apps', 'kn_notes']);
-    notes = d.kn_notes || {};
+    const d = await store.get(['kn_settings', 'kn_apps', 'kn_notes', 'kn_done', 'kn_tags']);
+    notes = d.kn_notes || {}; done = d.kn_done || {}; tags = d.kn_tags || {};
     settings = {...R.DEFAULTS, ...(d.kn_settings || {})};
     // earlier versions saved "1, 3, 7" as allowed wards; now every ward is allowed and each তথ্যসংগ্রাহক has his/her own wards
     if (String(settings.allowedWards).replace(/\s/g, '') === '1,3,7') { settings.allowedWards = ''; store.set({kn_settings: settings}); }
@@ -354,8 +355,8 @@
           <div class="fact"><b>মোট ব্যয়</b>${a.money.total != null ? toBn(a.money.total) + ' টাকা' : '—'}</div>
           <div class="fact"><b>এন্ট্রি</b>${esc(a.entry.name || '—')}</div>
         </div>
+        ${decideHtml(a)}
         <div class="actions">
-          <button class="btn primary" id="act-verify" type="button" title="তালিকার ট্যাবে সাইটের যাচাই উইন্ডো খুলবে, সমস্যাগুলো মন্তব্যে বসানো থাকবে — স্ট্যাটাস বেছে আপনি সংরক্ষণ চাপবেন">✔ যাচাই উইন্ডো খুলুন</button>
           <button class="btn" id="act-copy" type="button">📋 মন্তব্য কপি</button>
           <button class="btn" id="act-form" type="button" title="খানায় গিয়ে মিলিয়ে নেওয়ার A4 ফর্ম: সদস্য-তালিকা, প্রতিটি অসঙ্গতির পাশে যাচাইয়ের ফল, মন্তব্য ও স্বাক্ষর">🖨 সরেজমিন যাচাই-ফর্ম</button>
           <button class="btn" id="act-print" type="button">🖨 এই পাতা প্রিন্ট</button>
@@ -387,7 +388,7 @@
       <div class="card"><h2>এন্ট্রি ব্যবহারকারীর তথ্য</h2>${kv(S.entry)}</div>
       ${otherSecs.map(k => `<div class="card"><h2>${esc(SECTION_NAMES[k] || k)}</h2>${kv(S[k])}</div>`).join('')}
       ${a.warnings.length ? `<p class="muted small">পড়ার সময় নোট: ${a.warnings.map(esc).join(' · ')}</p>` : ''}`;
-    $('#act-verify').onclick = () => sendVerify(selected);
+    bindDecide(a);
     $('#act-copy').onclick = () => { navigator.clipboard.writeText(commentText(selected)).then(() => status('মন্তব্য কপি হয়েছে।')); };
     // every birth registration in ONE everify tab, one after another; each result compared with the FC data
     // (name, date of birth, father's and mother's names)
@@ -550,6 +551,118 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
         w.document.open(); w.document.write(html); w.document.close(); w.focus();
       } catch (err) { clearInterval(iv); }
     }, 300);
+  }
+  // ───────── সিদ্ধান্ত: the site's যাচাই (✔ যাচাইকৃত / ✖ প্রত্যাখ্যাত, with a comment), and the helper's own marks
+  // (🔒 স্থায়ী, 📝 নোট, 🏷 কারণ) — all from here. The site's decision goes through the fc.bhata page that opened this one
+  // (its login): the same request as the site's own যাচাই window, after reading the application's state there. ─────────
+  const TAGS = [
+    {k: 'reg_fix', g: 'reg', t: 'নিবন্ধন সংশোধন দরকার', bad: true}, {k: 'reg_nf', g: 'reg', t: 'নিবন্ধন পাওয়া যায়নি', bad: true},
+    {k: 'reg_wrong', g: 'reg', t: 'নিবন্ধন নম্বর ভুল', bad: true}, {k: 'reg_ok', g: 'reg', t: 'নিবন্ধন ঠিক আছে'},
+    {k: 'ph_off', g: 'ph', t: 'ফোন বন্ধ — যাচাই হয়নি', bad: true}, {k: 'ph_wrong', g: 'ph', t: 'ফোন নম্বর ভুল', bad: true},
+    {k: 'ph_busy', g: 'ph', t: 'ফোন ব্যস্ত', bad: true}, {k: 'ph_noans', g: 'ph', t: 'ফোন ধরেনি', bad: true}, {k: 'ph_ok', g: 'ph', t: 'ফোনে যাচাই হয়েছে'}];
+  const TAG = Object.fromEntries(TAGS.map(t => [t.k, t]));
+  const tagList = id => ((tags[id] || {}).list || []).filter(x => TAG[x.k]);
+  const siteState = {};      // id → {verified, rejectCount} as read from the site
+  const stateText = s => !s ? 'দেখা হচ্ছে…' : s.verified === 1 ? 'যাচাইকৃত' : s.verified === 0 ? 'প্রত্যাখ্যাত' : 'যাচাই হয়নি';
+  function decideHtml(a) {
+    const id = a.id, tl = tagList(id), s = siteState[id];
+    const noPid = !a.pid;
+    return `<div class="decide" id="decide">
+      <div class="dc-row"><b>সাইটে যাচাই</b>
+        <span class="chip dc-st ${s ? (s.verified === 1 ? 'ok' : s.verified === 0 ? 'bad' : '') : ''}" id="dc-st">${noPid ? 'সাইটের আইডি জানা নেই' : stateText(s)}${s && s.rejectCount ? ` · প্রত্যাখ্যান ${toBn(s.rejectCount)} বার` : ''}</span>
+        <button class="btn ok" id="dc-yes" type="button" ${noPid ? 'disabled' : ''}>✔ যাচাইকৃত</button>
+        <button class="btn danger" id="dc-no" type="button" ${noPid || (s && s.rejectBlocked) ? 'disabled' : ''} title="${s && s.rejectBlocked ? 'সাইটের নিয়মে একবার প্রত্যাখ্যাত আবেদন আবার প্রত্যাখ্যান করা যায় না' : 'মন্তব্য লাগবে'}">✖ প্রত্যাখ্যান</button>
+        <button class="btn small ghost" id="dc-fill" type="button" title="অসঙ্গতি ও করণীয় মন্তব্যে বসান">অসঙ্গতি বসান</button>
+      </div>
+      ${s && s.rejectBlocked ? '<p class="muted small">এটি আগে একবার প্রত্যাখ্যাত হয়েছে — সাইটের নিয়মে এখন শুধু "যাচাইকৃত" করা যায়।</p>' : ''}
+      <textarea id="dc-cmt" rows="3" placeholder="মন্তব্য — সাইটে যাবে (প্রত্যাখ্যানে অবশ্যই লাগবে)"></textarea>
+      <div class="dc-row">
+        <button class="btn ${done[id] ? 'on' : ''}" id="dc-lock" type="button" title="স্থায়ীভাবে চেক করা — আর কখনো আবার চেক হবে না">🔒 ${done[id] ? 'স্থায়ী' : 'স্থায়ী করুন'}</button>
+        <button class="btn ${notes[id] ? 'on' : ''}" id="dc-note" type="button">📝 নোট</button>
+        <button class="btn ${tl.length ? 'on' : ''}" id="dc-tag" type="button">🏷 কারণ${tl.length ? ' (' + toBn(tl.length) + ')' : ''}</button>
+        ${tl.length ? `<span class="dc-tags">${tl.map(x => `<span class="chip ${TAG[x.k].bad ? 'bad' : 'ok'}">${esc(TAG[x.k].t)}${x.who ? ' — ' + esc(x.who) : ''}</span>`).join('')}</span>` : ''}
+      </div>
+      <div id="dc-pane"></div>
+    </div>`;
+  }
+  // the list page that opened this one does the site's part; none open → say so
+  const askSite = msg => new Promise(res => {
+    let fin = false;
+    const t = setTimeout(() => { if (!fin) { fin = true; res({error: 'nohost'}); } }, 35000);
+    try { chrome.runtime.sendMessage({type: 'knVerifyApi', ...msg}, r => { if (fin) return; fin = true; clearTimeout(t); res(r || {error: 'nohost'}); }); }
+    catch (e) { fin = true; clearTimeout(t); res({error: 'nohost'}); }
+  });
+  const siteErr = r => r.error === 'nohost' || r.error === 'timeout' ? 'fc.bhata.gov.bd-এর কোনো পাতা খোলা পাওয়া যায়নি — তালিকার পাতাটি খোলা রেখে আবার চাপুন।'
+    : r.error === 'reject_used' ? 'সাইটের নিয়মে এই আবেদন আগে একবার প্রত্যাখ্যাত — আবার প্রত্যাখ্যান করা যায় না।'
+    : r.error === 'comment' ? 'প্রত্যাখ্যানের জন্য মন্তব্য লিখুন।'
+    : /HTTP 40[13]/.test(r.error || '') ? 'সাইট অনুমতি দেয়নি (লগইন শেষ হয়ে থাকতে পারে) — তালিকার পাতা রিফ্রেশ করে আবার চেষ্টা করুন।'
+    : 'সাইটে সংরক্ষণ হয়নি: ' + (r.msg || r.error || 'অজানা কারণ');
+  async function refreshSite(a) {
+    if (!a.pid) return;
+    const r = await askSite({pid: a.pid, readOnly: true});
+    if (r && r.ok && r.now) { siteState[a.id] = r.now; if (selected === a.id) renderDetail(); }
+    else if (selected === a.id && $('#dc-st')) $('#dc-st').textContent = r && r.error === 'nohost' ? 'তালিকার পাতা খোলা নেই' : 'অবস্থা জানা যায়নি';
+  }
+  function bindDecide(a) {
+    const id = a.id;
+    if (!siteState[id]) refreshSite(a);
+    $('#dc-fill').onclick = () => { const c = $('#dc-cmt'); c.value = (c.value.trim() ? c.value.trim() + '\n\n' : '') + commentText(id); c.focus(); };
+    const decide = async verified => {
+      const cmt = $('#dc-cmt').value.trim();
+      if (verified === 0 && !cmt) { status('প্রত্যাখ্যানের জন্য মন্তব্য লিখুন ("অসঙ্গতি বসান" চাপলে সমস্যাগুলো বসে যাবে)।', true); $('#dc-cmt').focus(); return; }
+      const what = verified === 1 ? '"যাচাইকৃত"' : '"প্রত্যাখ্যাত"';
+      if (!confirm(`আবেদন ${toBn(id)} (${a.applicant.nameBn || ''}) সাইটে ${what} হিসেবে সংরক্ষণ হবে${cmt ? ', মন্তব্যসহ' : ''}।${verified === 0 ? '\nসাইটের নিয়মে একবার প্রত্যাখ্যাত আবেদন আর প্রত্যাখ্যান করা যায় না।' : ''}\n\nসংরক্ষণ করবেন?`)) return;
+      ['#dc-yes', '#dc-no'].forEach(s => { if ($(s)) $(s).disabled = true; });
+      status('সাইটে সংরক্ষণ হচ্ছে…');
+      const r = await askSite({pid: a.pid, verified, comment: cmt});
+      if (r && r.ok) { siteState[id] = r.now; status(`✔ সাইটে ${what} হিসেবে সংরক্ষণ হয়েছে।${r.msg ? ' (' + r.msg + ')' : ''}`); }
+      else { if (r && r.now) siteState[id] = r.now; status(siteErr(r || {}), true); }
+      if (selected === id) renderDetail();
+    };
+    $('#dc-yes').onclick = () => decide(1);
+    $('#dc-no').onclick = () => decide(0);
+    $('#dc-lock').onclick = async () => {
+      const n = {...done};
+      if (n[id]) { if (!confirm('আবেদন ' + toBn(id) + ' থেকে "স্থায়ী" চিহ্ন তুলে দেবেন? এরপর আবার চেক করা যাবে।')) return; delete n[id]; }
+      else n[id] = {at: Date.now()};
+      done = n; await store.set({kn_done: n}); renderDetail();
+    };
+    const pane = $('#dc-pane');
+    $('#dc-note').onclick = () => {
+      if (pane.dataset.k === 'note') { pane.innerHTML = ''; pane.dataset.k = ''; return; }
+      pane.dataset.k = 'note';
+      pane.innerHTML = `<textarea rows="3" placeholder="নিজের নোট — শুধু হেল্পারে থাকে, সাইটে যায় না (যেমন: সরেজমিনে যেতে হবে)">${esc((notes[id] || {}).text || '')}</textarea>
+        <div class="dc-row"><button class="btn primary small" data-n="save" type="button">সংরক্ষণ</button>${notes[id] ? '<button class="btn small" data-n="del" type="button">মুছুন</button>' : ''}<button class="btn small" data-n="x" type="button">বাতিল</button></div>`;
+      const ta = pane.querySelector('textarea'); ta.focus();
+      pane.onclick = async e => {
+        const k = e.target.closest('[data-n]')?.dataset.n; if (!k) return;
+        if (k === 'x') { pane.innerHTML = ''; pane.dataset.k = ''; return; }
+        const n = {...notes}, t = ta.value.trim();
+        if (k === 'save' && t) n[id] = {text: t, at: Date.now()}; else delete n[id];
+        notes = n; await store.set({kn_notes: n}); renderDetail();
+      };
+    };
+    $('#dc-tag').onclick = () => {
+      if (pane.dataset.k === 'tag') { pane.innerHTML = ''; pane.dataset.k = ''; return; }
+      pane.dataset.k = 'tag';
+      const cur = tagList(id), regT = TAGS.filter(t => t.g === 'reg');
+      // birth registration: one line per member (each can have its own problem); phone: tick what happened
+      const people = a.members.map(m => m.nameBn || m.nameEn || '').filter(Boolean);
+      pane.innerHTML = `<div class="dc-h">জন্ম নিবন্ধন</div>` + people.map((p, i) => {
+        const was = cur.find(x => TAG[x.k].g === 'reg' && x.who === p);
+        return `<label class="dc-reg"><span>${esc(p)} <span class="muted small">${esc(a.members[i] ? a.members[i].rel || '' : '')}</span></span><select data-who="${esc(p)}"><option value="">—</option>${regT.map(t => `<option value="${t.k}" ${was && was.k === t.k ? 'selected' : ''}>${esc(t.t)}</option>`).join('')}</select></label>`;
+      }).join('') + `<div class="dc-h">ফোন</div>` + TAGS.filter(t => t.g === 'ph').map(t => `<label class="dc-ph"><input type="checkbox" value="${t.k}" ${cur.some(x => x.k === t.k) ? 'checked' : ''}> ${esc(t.t)}</label>`).join('') +
+        `<div class="dc-row"><button class="btn primary small" data-n="save" type="button">সংরক্ষণ</button><button class="btn small" data-n="x" type="button">বাতিল</button></div>`;
+      pane.onclick = async e => {
+        const k = e.target.closest('[data-n]')?.dataset.n; if (!k) return;
+        if (k === 'x') { pane.innerHTML = ''; pane.dataset.k = ''; return; }
+        const list = [...pane.querySelectorAll('select[data-who]')].filter(s => s.value).map(s => ({k: s.value, who: s.dataset.who}))
+          .concat([...pane.querySelectorAll('.dc-ph input:checked')].map(c => ({k: c.value})));
+        const n = {...tags};
+        if (list.length) n[id] = {at: Date.now(), list}; else delete n[id];
+        tags = n; await store.set({kn_tags: n}); renderDetail();
+      };
+    };
   }
   const problemsOf = id => allFlags(id).filter(f => f.w > 0 && !NOT_DATA.has(f.code)).map(f => ({lvl: f.w >= 3 ? 'bad' : 'warn', t: f.msg, fix: f.fix}));
   const commentText = id => problemsOf(id).map(p => `✖ ${p.t}` + (p.fix ? `\n✔ ${p.fix}` : '')).join('\n\n');
@@ -732,6 +845,7 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
       store.get('kn_apps').then(d => { apps = d.kn_apps || {}; if (pendingPick && apps[pendingPick]) { selected = pendingPick; pendingPick = null; } renderSoon(); });
     }
     if (ch.kn_settings) settings = {...R.DEFAULTS, ...(ch.kn_settings.newValue || {})};
+    if (ch.kn_done || ch.kn_tags) { if (ch.kn_done) done = ch.kn_done.newValue || {}; if (ch.kn_tags) tags = ch.kn_tags.newValue || {}; if (!ch.kn_notes) renderDetail(); }
     if (VIEWER) { if (ch.kn_notes) { notes = ch.kn_notes.newValue || {}; renderDetail(); } return; }
     if (ch.kn_inbox && (ch.kn_inbox.newValue || []).length) processInbox();
     const slots = Object.keys(ch).filter(k => k.startsWith('kn_in_') && ch[k].newValue);

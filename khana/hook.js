@@ -266,6 +266,34 @@
     const L = [...lists.values()].pop();
     return lastAuth || (L ? {headers: L.req.headers, cred: L.req.cred} : {headers: {}, cred: false});
   };
+  // ✔ যাচাইকৃত / ✖ প্রত্যাখ্যাত straight from খানা নিরীক্ষা: the same request the site's own যাচাই window sends
+  // (PATCH …/applied/<id>/verify {verified: 1|0, comment}), with this page's login. The application's current state is
+  // read first, and the site's own rules are kept: a comment for a rejection, and no second rejection.
+  window.addEventListener('message', async e => {
+    if (e.source !== window || !e.data || !e.data.dhVerifyApp) return;
+    const {req, pid, verified, comment, readOnly, rejectAllowed} = e.data.dhVerifyApp;
+    const reply = o => window.postMessage({dhVerified: {req, ...o}}, location.origin);
+    try {
+      const a = authOf();
+      const url = apiBase() + '/api/v1/family-card/applications/applied/' + encodeURIComponent(pid);
+      const g = await origFetch(url + '?lang=bn', {headers: a.headers, credentials: a.cred ? 'include' : 'same-origin'});
+      if (!g.ok) return reply({error: 'HTTP ' + g.status});
+      const j = await g.json();
+      const find = (o, k, d = 0) => { if (!o || typeof o !== 'object' || d > 4) return undefined; if (k in o) return o[k]; for (const v of Object.values(o)) { const f = find(v, k, d + 1); if (f !== undefined) return f; } return undefined; };
+      const now = {verified: find(j, 'verified') ?? null, rejectCount: +(find(j, 'reject_count') || 0)};
+      if (readOnly) return reply({ok: true, now});
+      if (verified !== 0 && verified !== 1) return reply({error: 'bad'});
+      if (verified === 0 && !String(comment || '').trim()) return reply({error: 'comment', now});
+      // the list page asks the site's own rule first (content.js siteBlocksReject); without its yes, the known rule
+      if (verified === 0 && now.rejectCount >= 1 && !rejectAllowed) return reply({error: 'reject_used', now});
+      const r = await origFetch(url + '/verify', {method: 'PATCH', credentials: a.cred ? 'include' : 'same-origin',
+        headers: {...(a.headers || {}), 'Content-Type': 'application/json', Accept: 'application/json'},
+        body: JSON.stringify({verified, comment: String(comment || '').trim()})});
+      let msg = ''; try { const t = await r.json(); msg = t && (t.message || t.msg) || ''; } catch (err) { /* no body */ }
+      if (!r.ok) return reply({error: 'HTTP ' + r.status, msg});
+      reply({ok: true, msg, now: {verified, rejectCount: now.rejectCount + (verified === 0 ? 1 : 0)}});
+    } catch (err) { reply({error: String(err && err.message || err)}); }
+  });
   window.addEventListener('message', async e => {
     if (e.source !== window || !e.data || !(e.data.dhFetchApp || e.data.dhFetchLookups)) return;
     if (e.data.dhFetchApp) {

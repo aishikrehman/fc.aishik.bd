@@ -3209,6 +3209,48 @@ draw();
     return [...m.addedNodes, ...m.removedNodes].some(n => !isNoise(n));
   };
   // (emoji pictures → the site's line icons: khana/icons.js)
+
+  // খানা নিরীক্ষা's ✔ যাচাইকৃত / ✖ প্রত্যাখ্যাত (or just "what is its state now?"): this page sends it with its login
+  // (khana/hook.js), then the list is asked again so the row shows the new state
+  let vfReq = 0;
+  const toHook = msg => new Promise(res => {
+    const req = ++vfReq;
+    const h = e => {
+      if (e.source !== window || !e.data || !e.data.dhVerified || e.data.dhVerified.req !== req) return;
+      window.removeEventListener('message', h); clearTimeout(t); res(e.data.dhVerified);
+    };
+    window.addEventListener('message', h);
+    const t = setTimeout(() => { window.removeEventListener('message', h); res({error: 'timeout'}); }, 30000);
+    window.postMessage({dhVerifyApp: {req, ...msg}}, location.origin);
+  });
+  // May this application be rejected again? The SITE decides: its own যাচাই window's rule (rejectAlreadyUsed) is asked
+  // with this application's count, so when DSS changes that rule on the site the helper follows by itself. Where the
+  // site's list is not on this page, its present rule is kept: once rejected = no second rejection.
+  function siteBlocksReject(rejectCount) {
+    try {
+      const root = document.querySelector('#app') && document.querySelector('#app').__vue__;
+      let c = null;
+      (function walk(v) { if (c || !v) return; if (v.$data && 'verifyForm' in v.$data) { c = v; return; } (v.$children || []).forEach(walk); })(root);
+      const def = c && c.$options.computed && c.$options.computed.rejectAlreadyUsed;
+      const get = def && (typeof def === 'function' ? def : def.get);
+      if (typeof get === 'function') return !!get.call(Object.assign(Object.create(c), {verifyTarget: {...(c.verifyTarget || {}), reject_count: rejectCount}}));
+    } catch (e) { /* fall back to the known rule */ }
+    return rejectCount >= 1;
+  }
+  chrome.runtime.onMessage.addListener((m, _s, reply) => {
+    if (!m || m.type !== 'knVerifyApi') return;
+    (async () => {
+      const cur = await toHook({pid: m.pid, readOnly: true});
+      if (!cur.ok) return reply(cur);
+      const now = {...cur.now, rejectBlocked: siteBlocksReject(cur.now.rejectCount)};
+      if (m.readOnly) return reply({ok: true, now});
+      if (m.verified === 0 && now.rejectBlocked) return reply({error: 'reject_used', now});
+      const r = await toHook({pid: m.pid, verified: m.verified, comment: m.comment, rejectAllowed: !now.rejectBlocked});
+      if (r.ok) { r.now = {...r.now, rejectBlocked: siteBlocksReject(r.now.rejectCount)}; setTimeout(() => { const s = siteSearchButton(); if (s) s.click(); }, 300); }
+      reply(r);
+    })();
+    return true;
+  });
   obs = new MutationObserver(muts => {
     if (preparing || !muts.some(matters)) return;
     clearTimeout(timer); timer = setTimeout(apply, 300);

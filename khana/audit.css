@@ -234,3 +234,23 @@ table.addr tr.diff td { background: var(--s2bg); }
 .cmp-b:hover{background:#dbeafe}
 .cmp-list{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .cmp-b.sm{margin-left:0;font-size:12px;padding:1px 8px}
+
+/* সিদ্ধান্ত: the site's যাচাই and the helper's own marks */
+.decide { margin: 12px 0 4px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--panel) 92%, #1f63c6 8%); display: grid; gap: 8px; }
+.decide .dc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.decide textarea, #dc-pane textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: inherit; resize: vertical; }
+.decide .dc-st { font-weight: 600; }
+.decide .dc-st.ok, .decide .chip.ok { background: var(--okbg); color: var(--ok); }
+.decide .dc-st.bad, .decide .chip.bad { background: var(--s4bg); color: var(--s4); }
+.btn.ok { color: #fff; background: #15803d; border-color: #15803d; }
+.btn.ok:hover { background: #166534; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.on { border-color: #1f63c6; color: #1f63c6; background: color-mix(in srgb, #1f63c6 10%, var(--panel)); }
+.btn.ghost { background: transparent; }
+.decide .dc-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+#dc-pane:empty { display: none; }
+#dc-pane { display: grid; gap: 6px; padding: 8px; border: 1px dashed var(--line); border-radius: 10px; }
+#dc-pane .dc-h { font-weight: 700; margin-top: 4px; }
+#dc-pane .dc-reg { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#dc-pane .dc-reg select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; max-width: 60%; }
+#dc-pane .dc-ph { display: flex; gap: 6px; align-items: center; }
