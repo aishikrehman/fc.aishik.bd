@@ -1,15 +1,12 @@
 // No emoji pictures in the helper: the site's own line icons (Material Design Icons) instead — on the fc.bhata pages
-// (where the icon font is already loaded) and on the খানা নিরীক্ষা page (which borrows the site's icon stylesheet).
+// (where the icon font is already loaded) and on the খানা নিরীক্ষা page (which loads the same icon font).
 (() => {
   if (window.__dhIcons) return; window.__dhIcons = true;
   if (window.__DH_ICONS_ALL) {
-    // the খানা নিরীক্ষা page: the stylesheet of the fc.bhata page that opened it, else a public copy of the same icons
-    let href = null;
-    try { for (const w of [window.parent, window.opener]) { if (!w || w === window) continue;
-      const l = [...w.document.querySelectorAll('link[rel=stylesheet]')].find(x => /chunk-vendors|materialdesignicons/.test(x.href)); if (l) { href = l.href; break; } } } catch (e) { /* not reachable */ }
-    const add = h => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = h; document.head.appendChild(l); return l; };
-    const l = add(href || 'https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css');
-    if (href) l.onerror = () => add('https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css');
+    // the খানা নিরীক্ষা page: only the icon font (the site's whole stylesheet would restyle the page's own boxes)
+    const l = document.createElement('link'); l.rel = 'stylesheet';
+    l.href = 'https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css';
+    document.head.appendChild(l);
     const st = document.createElement('style');
     st.textContent = '.dh-ic{font-size:1.15em;line-height:1;vertical-align:-.14em;margin-right:4px;color:inherit;font-style:normal}.dh-ic:last-child{margin-right:0}';
     document.head.appendChild(st);
