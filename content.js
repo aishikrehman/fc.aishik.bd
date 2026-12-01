@@ -235,21 +235,8 @@
     if (L.name != null && L.ver != null) {
       const hr = table.querySelector('thead tr');
       if (hr && !hr.querySelector('th.dh-kncol')) { const th = document.createElement('th'); th.className = 'dh-kncol text-start'; th.textContent = 'চেক'; th.title = 'খানা নিরীক্ষায় পুরো পিডিএফ চেক — কতবার ও ঝুঁকি-স্কোর'; hr.appendChild(th); }
-      // সরেজমিন/ফোনে যাচাইয়ের কারণ: two columns of fixed reasons (synced, filterable), just before "চেক"
-      if (hr && !hr.querySelector('th.dh-regcol')) {
-        [['dh-regcol', 'নিবন্ধন', 'জন্ম নিবন্ধন যাচাইয়ের ফল — সংশোধন দরকার / পাওয়া যায়নি / নম্বর ভুল / ঠিক আছে'],
-         ['dh-phcol', 'ফোন', 'ফোনে যাচাই — বন্ধ / নম্বর ভুল / ব্যস্ত / ধরেনি / যাচাই হয়েছে']].forEach(([cls, t, tip]) => {
-          const th = document.createElement('th'); th.className = cls + ' text-start'; th.textContent = t; th.title = tip;
-          hr.insertBefore(th, hr.querySelector('th.dh-kncol'));
-        });
-      }
+      // (the নিবন্ধন / ফোন reasons live inside the চেক cell: 🏷)
     }
-  }
-  // the নিবন্ধন / ফোন cells of a row (created when missing, just before "চেক")
-  function tagCell(r, cls) {
-    let c = r.querySelector(':scope > td.' + cls);
-    if (!c) { c = document.createElement('td'); c.className = cls; r.insertBefore(c, r.querySelector(':scope > td.dh-kncol')); }
-    return c;
   }
   // the "চেক" cell of a row (created when missing)
   function knCell(r) {
@@ -1279,7 +1266,7 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
           r.cells[L.act].appendChild(b);
         }
       }
-      if (L.ver != null) { knMark(knCell(r), i.id); renderTags(r, i.id); }   // "চেক" column: ✔ checked n times · risk score
+      if (L.ver != null) knMark(knCell(r), i.id);   // "চেক" column: ✔ checked n times · risk score
       // drafts: progress bar and "how old" badge
       if (L.prog != null && i.prog !== null) {
         const c = r.cells[L.prog];
@@ -1670,7 +1657,8 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
   const whenBn = t => new Date(t).toLocaleString('bn-BD', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'});
   function renderKnCell(c, id) {
     const st = knState[id], x = knIndex[id], note = knNotes[id], done = knDone[id];
-    const sig = [id, st, x && x.n, x && x.score, x && x.lvl, x && x.at, note && note.text, done && done.at].join('|');
+    const tg = tagsOf(id);
+    const sig = [id, st, x && x.n, x && x.score, x && x.lvl, x && x.at, note && note.text, done && done.at, JSON.stringify(tg)].join('|');
     if (c.dataset.sig === sig) return;
     c.dataset.sig = sig; c.dataset.id = id;
     let main;
@@ -1686,8 +1674,10 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
         `<button type="button" class="dh-kn-go" data-k="open" title="পুরো ফলাফল (খানা নিরীক্ষা পাতা)" aria-label="পুরো ফলাফল">↗</button>`;
     } else main = '<button type="button" class="dh-chk" data-k="check" title="পুরো আবেদনপত্র (পিডিএফ) খানা নিরীক্ষায় চেক — এই ট্যাবেই">🧾 চেক</button>';
     const lock = `<button type="button" class="dh-lock-b${done ? ' on' : ''}" data-k="lock" title="${done ? 'স্থায়ী চিহ্ন তুলে দিন (আবার চেক করা যাবে)' : 'স্থায়ীভাবে চেক করা হয়েছে — আর কখনো চেক হবে না, চাইলে তালিকা থেকে লুকানো যাবে'}" aria-label="স্থায়ী">${done ? '🔒' : '🔓'}</button>`;
-    c.innerHTML = `<div class="dh-knrow">${main}${lock}<button type="button" class="dh-note-b${note ? ' has' : ''}" data-k="note" title="${note ? esc('নোট: ' + note.text + '\n(' + whenBn(note.at) + ')') : 'নোট রাখুন'}" aria-label="নোট">📝</button></div>` +
-      (note ? `<div class="dh-note-t" data-k="note" title="${esc(note.text)}">${esc(note.text)}</div>` : '');
+    const tagB = `<button type="button" class="dh-tag-b${tg.length ? ' has' : ''}" data-k="tag" title="${tg.length ? esc('যাচাইয়ের কারণ: ' + tagText(id)) : 'যাচাইয়ের কারণ লিখুন — নিবন্ধন / ফোন'}" aria-label="যাচাইয়ের কারণ">🏷</button>`;
+    const tagLine = tg.length ? `<div class="dh-tags" data-k="tag">${tg.map(z => `<span class="dh-tag ${TAG[z.k].bad ? 'bad' : 'ok'}">${esc(TAG[z.k].t)}${z.who ? ` <i>— ${esc(z.who)}</i>` : ''}</span>`).join('')}</div>` : '';
+    c.innerHTML = `<div class="dh-knrow">${main}${lock}${tagB}<button type="button" class="dh-note-b${note ? ' has' : ''}" data-k="note" title="${note ? esc('নোট: ' + note.text + '\n(' + whenBn(note.at) + ')') : 'নোট রাখুন'}" aria-label="নোট">📝</button></div>` +
+      tagLine + (note ? `<div class="dh-note-t" data-k="note" title="${esc(note.text)}">${esc(note.text)}</div>` : '');
   }
   // clicks inside any "চেক" cell (one listener for the whole page)
   document.addEventListener('click', e => {
@@ -1704,6 +1694,7 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
     else if (b.dataset.k === 'open') { if (window.__dhWeb) window.__dhWeb.openAudit(id, true); else try { chrome.runtime.sendMessage({type: 'knOpen', force: true, id}); } catch (err) { /* reloaded */ } }
     else if (b.dataset.k === 'note') noteEditor(id, b);
     else if (b.dataset.k === 'lock') toggleDone(id);
+    else if (b.dataset.k === 'tag') tagPicker(id, b);
   }, true);
   function noteEditor(id, anchor) {
     document.getElementById('dh-note-pop')?.remove();
@@ -1730,28 +1721,17 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
     ta.addEventListener('keydown', ev => { if (ev.key === 'Escape') close(); if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) p.querySelector('[data-n="save"]').click(); });
   }
   function knMark(cellEl, id) { renderKnCell(cellEl, id); }
-  function renderTags(r, id) {
-    ['reg', 'ph'].forEach(g => {
-      const c = tagCell(r, 'dh-' + g + 'col');
-      const list = tagsOf(id).filter(x => TAG[x.k].g === g);
-      const sig = id + '|' + JSON.stringify(list);
-      if (c.dataset.sig === sig) return;
-      c.dataset.sig = sig; c.dataset.id = id;
-      c.innerHTML = list.map(x => `<span class="dh-tag ${TAG[x.k].bad ? 'bad' : 'ok'}" data-k="tag" data-g="${g}" title="বদলাতে চাপুন">${esc(TAG[x.k].t)}${x.who ? ` <i>— ${esc(x.who)}</i>` : ''}</span>`).join('') +
-        `<button type="button" class="dh-tag-add" data-k="tag" data-g="${g}" title="${g === 'reg' ? 'নিবন্ধন যাচাইয়ের ফল লিখুন' : 'ফোনে যাচাইয়ের ফল লিখুন'}" aria-label="কারণ যোগ">${list.length ? '✎' : '+'}</button>`;
-    });
-  }
   // the reason picker: the group's fixed reasons; for a birth-registration reason, whose (applicant or a member)
-  function tagPicker(id, g, anchor) {
+  function tagPicker(id, anchor) {
     document.getElementById('dh-tag-pop')?.remove();
     const cur = tagsOf(id);
     const mems = ((knIndex[id] || {}).members || []).map(m => m.n + (m.r ? ' (' + m.r + ')' : '')).filter(Boolean);
     const p = document.createElement('div');
     p.id = 'dh-tag-pop'; p.className = 'dh-note-pop';
-    const opts = TAGS.filter(t => t.g === g);
-    p.innerHTML = `<b>${g === 'reg' ? 'নিবন্ধন যাচাই' : 'ফোনে যাচাই'} — ${toBn(id)}</b>` +
-      opts.map(t => { const on = cur.find(x => x.k === t.k);
-        return `<label class="dh-tag-opt"><input type="checkbox" value="${t.k}" ${on ? 'checked' : ''}> ${esc(t.t)}${t.who ? ` <select data-who="${t.k}"><option value="">কার?</option>${mems.map(m => `<option ${on && on.who === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>` : ''}</label>`; }).join('') +
+    p.innerHTML = `<b>যাচাইয়ের কারণ — ${toBn(id)}</b>` +
+      TAGS.map((t, n) => { const on = cur.find(x => x.k === t.k);
+        const head = n === 0 || TAGS[n - 1].g !== t.g ? `<div class="dh-tag-h">${t.g === 'reg' ? 'জন্ম নিবন্ধন' : 'ফোন'}</div>` : '';
+        return head + `<label class="dh-tag-opt"><input type="checkbox" value="${t.k}" ${on ? 'checked' : ''}> ${esc(t.t)}${t.who ? ` <select data-who="${t.k}"><option value="">কার?</option>${mems.map(m => `<option ${on && on.who === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>` : ''}</label>`; }).join('') +
       '<div class="acts"><button type="button" data-n="save">সেভ</button><button type="button" data-n="x">বাতিল</button></div>';
     document.body.appendChild(p);
     const rc = anchor.getBoundingClientRect();
@@ -1764,7 +1744,7 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
       const k = ev.target.closest('[data-n]')?.dataset.n; if (!k) return;
       if (k === 'x') return close();
       const mine = [...p.querySelectorAll('input[type=checkbox]:checked')].map(c => { const w = p.querySelector(`select[data-who="${c.value}"]`); return {k: c.value, ...(w && w.value ? {who: w.value} : {})}; });
-      const list = cur.filter(x => TAG[x.k].g !== g).concat(mine);
+      const list = mine;
       const n = {...knTags};
       if (list.length) n[id] = {at: Date.now(), list}; else delete n[id];
       knTags = n;
@@ -1772,13 +1752,7 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
       close(); apply();
     });
   }
-  document.addEventListener('click', e => {
-    const b = e.target.closest('td.dh-regcol [data-k="tag"], td.dh-phcol [data-k="tag"]');
-    if (!b) return;
-    e.stopPropagation(); e.preventDefault();
-    const id = b.closest('td').dataset.id;
-    if (id) tagPicker(id, b.dataset.g, b);
-  }, true);
+
   function knRowState(id, st) {
     if (st) knState[id] = st; else delete knState[id];
     const r = rowById(id);

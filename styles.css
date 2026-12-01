@@ -559,3 +559,9 @@ td.dh-regcol,td.dh-phcol{min-width:120px;max-width:200px}
 .v-data-table.dh-dt thead th.dh-idcell,.v-data-table.dh-dt thead th.dh-kncol{z-index:3}
 tr.dh-isver td.dh-idcell,tr.dh-isver td.dh-kncol{background:#f0faf3}tr.dh-unver td.dh-idcell,tr.dh-unver td.dh-kncol{background:#fff8ea}
 tr.dh-isrej td.dh-idcell,tr.dh-isrej td.dh-kncol{background:#fdf0f0}tr.dh-isedit td.dh-idcell,tr.dh-isedit td.dh-kncol{background:#f1f2fe}
+
+/* 🏷 reasons inside the চেক cell */
+.dh-tag-b{border:0;background:transparent;cursor:pointer;font-size:14px;padding:2px 3px;opacity:.5}
+.dh-tag-b:hover,.dh-tag-b.has{opacity:1}
+.dh-tags{margin-top:3px;cursor:pointer;max-width:240px}
+.dh-tag-h{margin:8px 0 2px;font-weight:700;font-size:13px;color:#475569}
