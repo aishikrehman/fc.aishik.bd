@@ -3245,9 +3245,21 @@ draw();
       const now = {...cur.now, rejectBlocked: siteBlocksReject(cur.now.rejectCount)};
       if (m.readOnly) return reply({ok: true, now});
       if (m.verified === 0 && now.rejectBlocked) return reply({error: 'reject_used', now});
-      const r = await toHook({pid: m.pid, verified: m.verified, comment: m.comment, rejectAllowed: !now.rejectBlocked});
-      if (r.ok) { r.now = {...r.now, rejectBlocked: siteBlocksReject(r.now.rejectCount)}; setTimeout(() => { const s = siteSearchButton(); if (s) s.click(); }, 300); }
-      reply(r);
+      // sent with the site's OWN request object ($axios — its base address, login and every header its interceptors add,
+      // e.g. "role"), exactly as its যাচাই window sends it
+      const root = document.querySelector('#app') && document.querySelector('#app').__vue__;
+      const ax = root && root.$axios;
+      if (!ax || typeof ax.patch !== 'function') return reply({error: 'noaxios'});
+      const comment = String(m.comment || '').trim();
+      try {
+        const res = await ax.patch('family-card/applications/applied/' + encodeURIComponent(m.pid) + '/verify', {verified: m.verified, comment});
+        const rc = now.rejectCount + (m.verified === 0 ? 1 : 0);
+        setTimeout(() => { const s = siteSearchButton(); if (s) s.click(); }, 300);
+        reply({ok: true, msg: (res && res.data && res.data.message) || '', now: {verified: m.verified, rejectCount: rc, rejectBlocked: siteBlocksReject(rc)}});
+      } catch (err) {
+        const rsp = err && err.response;
+        reply({error: rsp ? 'HTTP ' + rsp.status : String(err && err.message || err), msg: (rsp && rsp.data && rsp.data.message) || '', now});
+      }
     })();
     return true;
   });
