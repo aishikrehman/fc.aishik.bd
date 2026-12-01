@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
     static final String INJECT_EV =
         "(function(){var s=document.createElement('script');s.src='https://fc.aishik.bd/everify.js';(document.head||document.documentElement).appendChild(s);})();";
     static final String INJECT =
-        "(function(){if(window.__dhInj)return;window.__dhInj=1;window.__DH_AUTO=true;window.__DH_APP=true;" +
+        "(function(){if(window.top!==window||window.__dhInj)return;window.__dhInj=1;window.__DH_AUTO=true;window.__DH_APP=true;" +
         "var s=document.createElement('script');s.dataset.auto='1';" +
         "s.src='https://fc.aishik.bd/web/loader.js?t='+Date.now();" +
         "(document.head||document.documentElement).appendChild(s);})();";
@@ -139,8 +139,17 @@ public class MainActivity extends Activity {
                 printView.loadDataWithBaseURL(HOME, html, "text/html", "utf-8", null);
             });
         }
+        /** the helper saw an OTP box: wait for the next SMS (Android asks you before the app may read it) */
         @JavascriptInterface
-        public String version() { return "1.0"; }
+        public void waitOtp() { runOnUiThread(() -> Otp.start(MainActivity.this)); }
+        @JavascriptInterface
+        public String version() { return "1.3"; }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int code, Intent data) {
+        super.onActivityResult(req, code, data);
+        Otp.result(req, code, data, web);
     }
 
     @Override

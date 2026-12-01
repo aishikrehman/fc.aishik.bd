@@ -3,11 +3,42 @@
 // Loads the helper's own files (the same ones the Chrome extension uses) into this page. Everything runs in this
 // browser with your own fc.bhata.gov.bd login; nothing is sent to fc.aishik.bd — it only serves these files.
 (() => {
+  // only the page itself — never inside a frame (খানা নিরীক্ষা's own frame, print frames, …)
+  if (window.top !== window) return;
+  const auto = !!(window.__DH_AUTO || (document.currentScript && document.currentScript.dataset.auto));
   if (!/(^|\.)fc\.bhata\.gov\.bd$/.test(location.hostname)) {
-    alert('DSS Helper: আগে fc.bhata.gov.bd খুলে লগইন করুন, তারপর এই বুকমার্কটি চাপুন।');
+    if (!auto) alert('DSS Helper: আগে fc.bhata.gov.bd খুলে লগইন করুন, তারপর এই বুকমার্কটি চাপুন।');
     return;
   }
-  const auto = !!(window.__DH_AUTO || (document.currentScript && document.currentScript.dataset.auto));
+  // ── 🖥 desktop layout on a phone/tab: the site lays itself out for a 1280-px-wide screen (pinch to zoom) ──
+  const desktop = (() => { try { return localStorage.getItem('dh_desktop') === '1'; } catch (e) { return false; } })();
+  const setViewport = on => {
+    let m = document.querySelector('meta[name="viewport"]');
+    if (!m) { m = document.createElement('meta'); m.name = 'viewport'; (document.head || document.documentElement).appendChild(m); }
+    m.content = on ? 'width=1280, initial-scale=' + Math.min(1, (screen.width || 400) / 1280).toFixed(3) + ', user-scalable=yes' : 'width=device-width, initial-scale=1';
+  };
+  if (desktop) { setViewport(true); document.addEventListener('DOMContentLoaded', () => setViewport(true), {once: true}); }
+  // ── OTP from SMS: the OTP box is marked as one, so the phone's keyboard offers the code from the SMS; in the
+  //    FC Browser app the app reads that one SMS (after you allow it) and fills the box ──
+  const OTP_RE = /otp|ওটিপি|one.?time|verification.?code|যাচাই\s*কোড|ভেরিফিকেশন/i;
+  const fillOtp = (el, code) => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    set.call(el, code); el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true}));
+  };
+  const otpBoxes = () => [...document.querySelectorAll('input')].filter(i => {
+    if (i.type === 'password' || i.type === 'hidden' || i.disabled) return false;
+    const lab = [i.name, i.id, i.placeholder, i.getAttribute('aria-label'), i.labels && [...i.labels].map(l => l.textContent).join(' '),
+      i.closest('.v-input') && i.closest('.v-input').textContent].join(' ');
+    return OTP_RE.test(lab);
+  });
+  let otpAsked = 0;
+  const watchOtp = () => {
+    const boxes = otpBoxes();
+    boxes.forEach(i => { if (!i.dataset.dhOtp) { i.dataset.dhOtp = '1'; i.autocomplete = 'one-time-code'; i.inputMode = 'numeric'; } });
+    if (boxes.length && window.FCApp && window.FCApp.waitOtp && Date.now() - otpAsked > 60000) { otpAsked = Date.now(); try { window.FCApp.waitOtp(); } catch (e) { /* older app */ } }
+  };
+  window.__dhFillOtp = code => { const b = otpBoxes(); if (b.length === 1) fillOtp(b[0], code); else if (b.length > 1) String(code).split('').forEach((d, k) => b[k] && fillOtp(b[k], d)); };
+  if (!window.__dhOtpWatch) { window.__dhOtpWatch = 1; new MutationObserver(() => { clearTimeout(watchOtp.t); watchOtp.t = setTimeout(watchOtp, 300); }).observe(document.documentElement, {childList: true, subtree: true}); }
   if (!auto && document.documentElement.dataset.dhHelper === 'ext') { alert('DSS Helper এক্সটেনশন এই ব্রাউজারে আগেই চালু আছে — বুকমার্ক লাগবে না।'); return; }
   if (window.__dhWeb) { if (!auto && document.body) window.__dhWeb.toast('DSS Helper আগেই চালু আছে।'); return; }
   const me = document.currentScript && document.currentScript.src;
@@ -100,11 +131,13 @@
       ['reload', '🔄', 'রিফ্রেশ', () => location.reload()],
       ['small', 'অ−', 'ছোট লেখা', () => setZoom(zoom - 0.1)],
       ['big', 'অ+', 'বড় লেখা', () => setZoom(zoom + 0.1)],
+      desktop ? ['mobile', '📱', 'মোবাইল', () => { try { localStorage.setItem('dh_desktop', '0'); } catch (e) { /* ignore */ } location.reload(); }]
+              : ['desktop', '🖥', 'ডেস্কটপ', () => { try { localStorage.setItem('dh_desktop', '1'); } catch (e) { /* ignore */ } location.reload(); }],
     ];
     const bar = document.createElement('nav');
     bar.id = 'dh-appbar';
     bar.setAttribute('aria-label', 'DSS Helper');
-    bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147482000;display:flex;justify-content:space-around;background:#14365f;padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -2px 12px rgba(0,0,0,.25);zoom:1';
+    bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147482000;display:flex;justify-content:space-around;background:#14365f;padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -2px 12px rgba(0,0,0,.25);zoom:' + (desktop ? Math.max(1, 1280 / (screen.width || 1280)).toFixed(2) : 1);
     items.forEach(([k, ic, label, fn]) => {
       const x = document.createElement('button');
       x.type = 'button'; x.dataset.k = k; x.setAttribute('aria-label', label); x.title = label;
