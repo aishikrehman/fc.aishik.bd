@@ -20,10 +20,18 @@ jobs:
         with: { path: ~/.android/debug.keystore, key: fc-browser-debug-keystore-v1 }
       - run: echo "sdk.dir=$ANDROID_HOME" > android/local.properties && gradle -p android assembleDebug --no-daemon
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk fc-browser.apk
+      # app.json beside the APK: the app's self-updater compares its own version with this one
+      - run: |
+          code=$(grep -oP "versionCode \K\d+" android/app/build.gradle)
+          name=$(grep -oP "versionName '\K[^']+" android/app/build.gradle)
+          printf '{"versionCode":%s,"versionName":"%s"}\n' "$code" "$name" > app.json
+          cat app.json
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: fc-browser
           name: FC Browser (Android)
           body: "fc.bhata.gov.bd with the DSS Helper always on. Download fc-browser.apk on the phone and install."
-          files: fc-browser.apk
+          files: |
+            fc-browser.apk
+            app.json
           make_latest: true

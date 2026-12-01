@@ -109,6 +109,7 @@ public class MainActivity extends Activity {
         });
 
         if (state != null) web.restoreState(state); else web.loadUrl(HOME);
+        Updater.check(this);   // a newer FC Browser? ask once, download, open the installer
     }
 
     /** true = opened outside (not an fc.bhata page) */
