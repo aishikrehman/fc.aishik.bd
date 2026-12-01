@@ -565,3 +565,9 @@ tr.dh-isrej td.dh-idcell,tr.dh-isrej td.dh-kncol{background:#fdf0f0}tr.dh-isedit
 .dh-tag-b:hover,.dh-tag-b.has{opacity:1}
 .dh-tags{margin-top:3px;cursor:pointer;max-width:240px}
 .dh-tag-h{margin:8px 0 2px;font-weight:700;font-size:13px;color:#475569}
+/* the 🏷 reason picker: same box as the note editor */
+#dh-tag-pop{position:fixed;z-index:2147483000;width:340px;max-width:calc(100vw - 20px);max-height:calc(100vh - 20px);overflow:auto;background:#fff;border:1px solid #d6dbe3;border-radius:12px;
+  box-shadow:0 12px 32px rgba(0,0,0,.2);padding:12px 14px;font:15px/1.5 Arial,"DH Purno","Nirmala UI",sans-serif;color:#1f2937}
+#dh-tag-pop .acts{display:flex;gap:6px;margin-top:10px}
+#dh-tag-pop .acts button{border:1px solid #cfd8e6;background:#fff;border-radius:8px;padding:5px 14px;cursor:pointer;font:600 14px Arial,"DH Purno","Nirmala UI",sans-serif}
+#dh-tag-pop .acts button[data-n="save"]{background:#1f63c6;border-color:#1f63c6;color:#fff}
