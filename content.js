@@ -227,6 +227,7 @@
     const mark = (i, cls) => { if (i == null) return;
       table.querySelectorAll('tr').forEach(tr => tr.children[i] && tr.children[i].classList.add(cls)); };
     mark(L.act, 'dh-act');             // where the 🧾 চেক button goes
+    mark(L.id, 'dh-idcell');           // আবেদন আইডি: stays fixed on the left when the table scrolls sideways
     mark(L.col, 'dh-colcell');         // collector: show the name only
     mark(L.ver, 'dh-vercell');         // status chip colours
     table.closest('.v-data-table')?.classList.add('dh-dt');
@@ -234,7 +235,21 @@
     if (L.name != null && L.ver != null) {
       const hr = table.querySelector('thead tr');
       if (hr && !hr.querySelector('th.dh-kncol')) { const th = document.createElement('th'); th.className = 'dh-kncol text-start'; th.textContent = 'চেক'; th.title = 'খানা নিরীক্ষায় পুরো পিডিএফ চেক — কতবার ও ঝুঁকি-স্কোর'; hr.appendChild(th); }
+      // সরেজমিন/ফোনে যাচাইয়ের কারণ: two columns of fixed reasons (synced, filterable), just before "চেক"
+      if (hr && !hr.querySelector('th.dh-regcol')) {
+        [['dh-regcol', 'নিবন্ধন', 'জন্ম নিবন্ধন যাচাইয়ের ফল — সংশোধন দরকার / পাওয়া যায়নি / নম্বর ভুল / ঠিক আছে'],
+         ['dh-phcol', 'ফোন', 'ফোনে যাচাই — বন্ধ / নম্বর ভুল / ব্যস্ত / ধরেনি / যাচাই হয়েছে']].forEach(([cls, t, tip]) => {
+          const th = document.createElement('th'); th.className = cls + ' text-start'; th.textContent = t; th.title = tip;
+          hr.insertBefore(th, hr.querySelector('th.dh-kncol'));
+        });
+      }
     }
+  }
+  // the নিবন্ধন / ফোন cells of a row (created when missing, just before "চেক")
+  function tagCell(r, cls) {
+    let c = r.querySelector(':scope > td.' + cls);
+    if (!c) { c = document.createElement('td'); c.className = cls; r.insertBefore(c, r.querySelector(':scope > td.dh-kncol')); }
+    return c;
   }
   // the "চেক" cell of a row (created when missing)
   function knCell(r) {
@@ -688,6 +703,8 @@
   }
   // ── "চেক" filter: applications checked / not yet checked in খানা নিরীক্ষা, from the WHOLE list (all pages) ──
   let chkMode = 'all';
+  const chkName = mode => mode.startsWith('tag:') ? '🏷 ' + ({reg_any: 'নিবন্ধনে সমস্যা', ph_any: 'ফোনে সমস্যা'}[mode.slice(4)] || (TAG[mode.slice(4)] || {}).t || '')
+    : ({yes: '✔ চেক হয়েছে', no: '✖ চেক হয়নি', nodone: '🙈 স্থায়ী বাদে', done: '🔒 স্থায়ী'}[mode]);
   function chkFilter(mode) {
     chkMode = mode;
     apply();
@@ -696,7 +713,7 @@
       if (bar && bar.dataset.mode === 'chk') backToNormal(true);
       return;
     }
-    startFinder('chk', mode, ({yes: '✔ চেক হয়েছে', no: '✖ চেক হয়নি', nodone: '🙈 স্থায়ী বাদে', done: '🔒 স্থায়ী'}[mode]));
+    startFinder('chk', mode, chkName(mode));
   }
   function chkMatches(items, mode) {
     const F = items.map(flatItem);
@@ -708,12 +725,12 @@
     if (!idKey) idKey = keys.find(k => /application.?(id|no)|app.?(id|no)|tracking/i.test(k));
     if (!idKey) return null;
     const list = [];
-    const ok = id => mode === 'yes' ? !!knIndex[id] : mode === 'no' ? !knIndex[id] && !knDone[id] : mode === 'done' ? !!knDone[id] : !knDone[id];
+    const ok = id => mode.startsWith('tag:') ? hasTag(id, mode.slice(4)) : mode === 'yes' ? !!knIndex[id] : mode === 'no' ? !knIndex[id] && !knDone[id] : mode === 'done' ? !!knDone[id] : !knDone[id];
     F.forEach((x, i) => { const id = idOf(x, idKey); if (ok(id)) list.push({i, id}); });
     return list;
   }
   async function showChk({items, error}, mode) {
-    const name = ({yes: '✔ চেক হয়েছে', no: '✖ চেক হয়নি', nodone: '🙈 স্থায়ী বাদে', done: '🔒 স্থায়ী'}[mode]);
+    const name = chkName(mode);
     const body = editBox(name);
     if (!items) { body.innerHTML = `<p>পুরো তালিকা আনা যায়নি${error ? ' (' + esc(error) + ')' : ''}।</p>`; return; }
     const list = chkMatches(items, mode);
@@ -858,7 +875,7 @@
       dob: (r ? cell(r, 'dob').split('\n')[0] : '') || (K.bKey ? dobText(x[K.bKey]) : '') || (k && k.dob) || '',
       village: (k && k.village) || strv(K.vKey ? x[K.vKey] : ''), ward: wardOf(wardRaw),
       date, status, ver, site: strv(K.cKey ? x[K.cKey] : '') || (i ? strv(i.remark).replace(/^[-—–.\s]+$/, '') : ''),
-      note: note ? note.text : '', checked: k || null,
+      note: note ? note.text : '', tags: tagText(id), checked: k || null,
       members: k && Array.isArray(k.members) ? k.members : null,
       husband: (k && k.husband) || strv(K.hKey ? x[K.hKey] : ''), father: (k && k.father) || strv(K.fKey ? x[K.fKey] : ''),
       mobile: digits((k && k.mobile) || strv(K.moKey ? x[K.moKey] : '')).replace(/\D/g, ''), photo: strv(K.phKey ? x[K.phKey] : ''),
@@ -976,7 +993,7 @@
       : `<div class="pl">${c.top.map(f => `<span><b class="s${f.w}">${esc(f.sev)}</b> ${esc(f.msg)}</span>`).join('<i> · </i>')}</div>`;   // one after another: fewer lines, less paper
     const memb = x => x.members ? `<b>${toBn(x.members.length)} জন</b> — ${x.members.map(m => esc(m.n) + (m.r ? ` <span class="en">(${esc(m.r)})</span>` : '')).join(', ')}`
       : x.mcount ? `<b>${toBn(x.mcount)} জন</b> <span class="na">(নাম: চেক হয়নি)</span>` : '<span class="na">চেক হয়নি</span>';
-    const comment = x => [x.site ? esc(x.site) : '', x.note ? `<span class="note">📝 ${esc(x.note)}</span>` : ''].filter(Boolean).join(' ') || '<span class="na">—</span>';
+    const comment = x => [x.site ? esc(x.site) : '', x.tags ? `<span class="note">🏷 ${esc(x.tags)}</span>` : '', x.note ? `<span class="note">📝 ${esc(x.note)}</span>` : ''].filter(Boolean).join(' ') || '<span class="na">—</span>';
     const title = `${what} — সরেজমিন তদন্তের তালিকা`;
     const html = `<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>${title}</title><style>
 @font-face{font-family:"P Purno";src:local("Purno Regular"),local("Purno"),local("BCC Purno Regular");size-adjust:130%;unicode-range:U+0980-09FF}
@@ -1261,7 +1278,7 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
           r.cells[L.act].appendChild(b);
         }
       }
-      if (L.ver != null) knMark(knCell(r), i.id);   // "চেক" column: ✔ checked n times · risk score
+      if (L.ver != null) { knMark(knCell(r), i.id); renderTags(r, i.id); }   // "চেক" column: ✔ checked n times · risk score
       // drafts: progress bar and "how old" badge
       if (L.prog != null && i.prog !== null) {
         const c = r.cells[L.prog];
@@ -1305,7 +1322,10 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
       `<button type="button" class="dh-chip2" id="dh-check-page" title="এই পাতার যেসব আবেদন এখনো চেক হয়নি, সবগুলো একটার পর একটা খানা নিরীক্ষায় চেক — এই ট্যাবেই থাকুন। পরের পাতায় গিয়ে আবার চাপুন।">🧾 এই পাতার সব চেক</button>` +
       `<button type="button" class="dh-chip2" id="dh-print-rem" title="মন্তব্যসহ বা সব আবেদন — এই পাতা, বা পুরো তালিকার ক্রম (যেমন ১–২০০) — এক পাতায় অনেকগুলো (A4 আড়াআড়ি), সরেজমিনের জন্য">🖨 প্রিন্ট</button>` +
       `<span class="dh-seg" id="dh-chkf" role="group" aria-label="চেক অনুযায়ী ছাঁকুন (সব পাতা)" title="খানা নিরীক্ষায় চেক হয়েছে কি না — পুরো তালিকা (সব পাতা) থেকে; সাইটের ফিল্টারও সাথে থাকে">` +
-      [['all', 'চেক: সব'], ['yes', '✔ চেক হয়েছে'], ['no', '✖ চেক হয়নি'], ['nodone', '🙈 স্থায়ী লুকান'], ['done', '🔒 স্থায়ী']].map(([k, t]) => `<button type="button" data-c="${k}" class="${chkMode === k ? 'on' : ''}">${t}</button>`).join('') + `</span>`;
+      [['all', 'চেক: সব'], ['yes', '✔ চেক হয়েছে'], ['no', '✖ চেক হয়নি'], ['nodone', '🙈 স্থায়ী লুকান'], ['done', '🔒 স্থায়ী']].map(([k, t]) => `<button type="button" data-c="${k}" class="${chkMode === k ? 'on' : ''}">${t}</button>`).join('') + `</span>` +
+      `<select id="dh-tagf" class="dh-chip2" aria-label="যাচাইয়ের কারণ অনুযায়ী ছাঁকুন (সব পাতা)" title="নিবন্ধন / ফোনে যাচাইয়ের কারণ অনুযায়ী — পুরো তালিকা থেকে">` +
+      [['', '🏷 কারণ: সব'], ['reg_any', 'নিবন্ধনে যেকোনো সমস্যা'], ...TAGS.filter(t => t.g === 'reg').map(t => [t.k, t.t]), ['ph_any', 'ফোনে যেকোনো সমস্যা'], ...TAGS.filter(t => t.g === 'ph').map(t => [t.k, t.t])]
+        .map(([k, t]) => `<option value="${k}" ${chkMode === 'tag:' + k ? 'selected' : ''}>${t}</option>`).join('') + `</select>`;
     if (st.innerHTML !== html) {
       st.innerHTML = html;
       st.querySelector('#dh-find-edit').onclick = findEdited;
@@ -1314,6 +1334,7 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
       st.querySelector('#dh-check-all').onclick = checkAll;
       st.querySelector('#dh-recheck-all').onclick = recheckEvery;
       st.querySelector('#dh-chkf').onclick = e => { const b = e.target.closest('[data-c]'); if (b) chkFilter(b.dataset.c); };
+      st.querySelector('#dh-tagf').onchange = e => chkFilter(e.target.value ? 'tag:' + e.target.value : 'all');
       st.querySelector('#dh-name-f').onsubmit = e => { e.preventDefault(); findByName(st.querySelector('#dh-name-q').value); };
     }
   }
@@ -1606,12 +1627,29 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
   //   checked         → the label "✔ n বার · score" IS the button (click = check again); "↗" opens the full result
   //   📝              → a short note of your own, kept in this browser (kn_notes), shown under the label
   // 🔒 "স্থায়ীভাবে চেক করা হয়েছে" (kn_done {id: {at}}): never checked again — not by any button — and can be hidden
-  let knIndex = {}, knNotes = {}, knDone = {};
+  let knIndex = {}, knNotes = {}, knDone = {}, knTags = {};
+  // fixed reasons from the field / phone check, per application: kn_tags {id: {at, list: [{k, who}]}}
+  const TAGS = [
+    {k: 'reg_fix', g: 'reg', t: 'নিবন্ধন সংশোধন দরকার', who: true, bad: true},
+    {k: 'reg_nf', g: 'reg', t: 'নিবন্ধন পাওয়া যায়নি', who: true, bad: true},
+    {k: 'reg_wrong', g: 'reg', t: 'নিবন্ধন নম্বর ভুল', who: true, bad: true},
+    {k: 'reg_ok', g: 'reg', t: 'নিবন্ধন ঠিক আছে'},
+    {k: 'ph_off', g: 'ph', t: 'ফোন বন্ধ — যাচাই হয়নি', bad: true},
+    {k: 'ph_wrong', g: 'ph', t: 'ফোন নম্বর ভুল', bad: true},
+    {k: 'ph_busy', g: 'ph', t: 'ফোন ব্যস্ত', bad: true},
+    {k: 'ph_noans', g: 'ph', t: 'ফোন ধরেনি', bad: true},
+    {k: 'ph_ok', g: 'ph', t: 'ফোনে যাচাই হয়েছে'},
+  ];
+  const TAG = Object.fromEntries(TAGS.map(t => [t.k, t]));
+  const tagsOf = id => ((knTags[id] || {}).list || []).filter(x => TAG[x.k]);
+  const tagText = id => tagsOf(id).map(x => TAG[x.k].t + (x.who ? ' — ' + x.who : '')).join('; ');
+  const hasTag = (id, k) => tagsOf(id).some(x => k === 'reg_any' ? TAG[x.k].g === 'reg' && TAG[x.k].bad : k === 'ph_any' ? TAG[x.k].g === 'ph' && TAG[x.k].bad : x.k === k);
   const knWaiters = [], knState = {};
   try {
-    chrome.storage.local.get(['kn_index', 'kn_notes', 'kn_done']).then(d => { knIndex = d.kn_index || {}; knNotes = d.kn_notes || {}; knDone = d.kn_done || {}; apply(); });
+    chrome.storage.local.get(['kn_index', 'kn_notes', 'kn_done', 'kn_tags']).then(d => { knIndex = d.kn_index || {}; knNotes = d.kn_notes || {}; knDone = d.kn_done || {}; knTags = d.kn_tags || {}; apply(); });
     chrome.storage.onChanged.addListener((ch, area) => {
-      if (area !== 'local' || !(ch.kn_index || ch.kn_notes || ch.kn_done)) return;
+      if (area !== 'local' || !(ch.kn_index || ch.kn_notes || ch.kn_done || ch.kn_tags)) return;
+      if (ch.kn_tags) knTags = ch.kn_tags.newValue || {};
       if (ch.kn_index) { knIndex = ch.kn_index.newValue || {}; knWaiters.splice(0).forEach(w => w()); }
       if (ch.kn_notes) knNotes = ch.kn_notes.newValue || {};
       if (ch.kn_done) knDone = ch.kn_done.newValue || {};
@@ -1691,6 +1729,55 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
     ta.addEventListener('keydown', ev => { if (ev.key === 'Escape') close(); if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) p.querySelector('[data-n="save"]').click(); });
   }
   function knMark(cellEl, id) { renderKnCell(cellEl, id); }
+  function renderTags(r, id) {
+    ['reg', 'ph'].forEach(g => {
+      const c = tagCell(r, 'dh-' + g + 'col');
+      const list = tagsOf(id).filter(x => TAG[x.k].g === g);
+      const sig = id + '|' + JSON.stringify(list);
+      if (c.dataset.sig === sig) return;
+      c.dataset.sig = sig; c.dataset.id = id;
+      c.innerHTML = list.map(x => `<span class="dh-tag ${TAG[x.k].bad ? 'bad' : 'ok'}" data-k="tag" data-g="${g}" title="বদলাতে চাপুন">${esc(TAG[x.k].t)}${x.who ? ` <i>— ${esc(x.who)}</i>` : ''}</span>`).join('') +
+        `<button type="button" class="dh-tag-add" data-k="tag" data-g="${g}" title="${g === 'reg' ? 'নিবন্ধন যাচাইয়ের ফল লিখুন' : 'ফোনে যাচাইয়ের ফল লিখুন'}" aria-label="কারণ যোগ">${list.length ? '✎' : '+'}</button>`;
+    });
+  }
+  // the reason picker: the group's fixed reasons; for a birth-registration reason, whose (applicant or a member)
+  function tagPicker(id, g, anchor) {
+    document.getElementById('dh-tag-pop')?.remove();
+    const cur = tagsOf(id);
+    const mems = ((knIndex[id] || {}).members || []).map(m => m.n + (m.r ? ' (' + m.r + ')' : '')).filter(Boolean);
+    const p = document.createElement('div');
+    p.id = 'dh-tag-pop'; p.className = 'dh-note-pop';
+    const opts = TAGS.filter(t => t.g === g);
+    p.innerHTML = `<b>${g === 'reg' ? 'নিবন্ধন যাচাই' : 'ফোনে যাচাই'} — ${toBn(id)}</b>` +
+      opts.map(t => { const on = cur.find(x => x.k === t.k);
+        return `<label class="dh-tag-opt"><input type="checkbox" value="${t.k}" ${on ? 'checked' : ''}> ${esc(t.t)}${t.who ? ` <select data-who="${t.k}"><option value="">কার?</option>${mems.map(m => `<option ${on && on.who === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>` : ''}</label>`; }).join('') +
+      '<div class="acts"><button type="button" data-n="save">সেভ</button><button type="button" data-n="x">বাতিল</button></div>';
+    document.body.appendChild(p);
+    const rc = anchor.getBoundingClientRect();
+    p.style.top = Math.max(10, Math.min(window.innerHeight - p.offsetHeight - 10, rc.bottom + 6)) + 'px';
+    p.style.left = Math.max(10, Math.min(window.innerWidth - p.offsetWidth - 10, rc.left)) + 'px';
+    const close = () => { p.remove(); document.removeEventListener('mousedown', out, true); };
+    const out = ev => { if (!p.contains(ev.target)) close(); };
+    setTimeout(() => document.addEventListener('mousedown', out, true), 0);
+    p.addEventListener('click', async ev => {
+      const k = ev.target.closest('[data-n]')?.dataset.n; if (!k) return;
+      if (k === 'x') return close();
+      const mine = [...p.querySelectorAll('input[type=checkbox]:checked')].map(c => { const w = p.querySelector(`select[data-who="${c.value}"]`); return {k: c.value, ...(w && w.value ? {who: w.value} : {})}; });
+      const list = cur.filter(x => TAG[x.k].g !== g).concat(mine);
+      const n = {...knTags};
+      if (list.length) n[id] = {at: Date.now(), list}; else delete n[id];
+      knTags = n;
+      try { await chrome.storage.local.set({kn_tags: n}); } catch (err) { /* reloaded */ }
+      close(); apply();
+    });
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('td.dh-regcol [data-k="tag"], td.dh-phcol [data-k="tag"]');
+    if (!b) return;
+    e.stopPropagation(); e.preventDefault();
+    const id = b.closest('td').dataset.id;
+    if (id) tagPicker(id, b.dataset.g, b);
+  }, true);
   function knRowState(id, st) {
     if (st) knState[id] = st; else delete knState[id];
     const r = rowById(id);
@@ -3017,7 +3104,7 @@ draw();
   }
   // Re-run only for changes that matter: new/removed content (rows, dialogs, pages) and a dialog opening/closing.
   // Mouse ripples, tooltips, menus and the helper's own panels are ignored, so hovering and clicking stay light.
-  const IGNORE = '#dh-panel,#dh-pv,#dh-report,#dh-selbar,#dh-skip,td.dh-kncol,#dh-note-pop,#dh-shown,#dh-edit-box,#dh-batch,.v-ripple__container,.v-tooltip__content,.v-menu__content,.v-overlay';
+  const IGNORE = '#dh-panel,#dh-pv,#dh-report,#dh-selbar,#dh-skip,td.dh-kncol,td.dh-regcol,td.dh-phcol,#dh-tag-pop,#dh-note-pop,#dh-shown,#dh-edit-box,#dh-batch,.v-ripple__container,.v-tooltip__content,.v-menu__content,.v-overlay';
   const isNoise = n => n.nodeType !== 1 || (n.classList && (n.classList.contains('v-ripple__container') || n.classList.contains('v-ripple__animation')));
   const matters = m => {
     const t = m.target;

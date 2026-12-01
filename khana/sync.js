@@ -64,9 +64,9 @@
   store.get('kn_sync_tomb').then(() => {});
   chrome.storage.onChanged.addListener(async (ch, area) => {
     if (area !== 'local' || applying) return;
-    const parts = [['kn_notes', 'notes'], ['kn_index', 'index'], ['kn_done', 'done']].filter(([k]) => ch[k]);
+    const parts = [['kn_notes', 'notes'], ['kn_index', 'index'], ['kn_done', 'done'], ['kn_tags', 'tags']].filter(([k]) => ch[k]);
     if (!parts.length) return;
-    const {kn_sync_tomb: T = {notes: {}, index: {}, done: {}}} = await store.get('kn_sync_tomb');
+    const {kn_sync_tomb: T = {notes: {}, index: {}, done: {}, tags: {}}} = await store.get('kn_sync_tomb');
     let changed = false;
     const now = Date.now();
     parts.forEach(([k, name]) => {
@@ -89,22 +89,24 @@
       if (!K) return;
       const r = await fetch(SYNC + K.doc, {cache: 'no-store'});
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      const remote = r.status === 204 ? {notes: {}, index: {}, done: {}, tomb: {notes: {}, index: {}, done: {}}} : await unlock(await r.text(), K.key);
-      const L = await store.get(['kn_notes', 'kn_index', 'kn_done', 'kn_sync_tomb']);
-      const lt = {notes: {}, index: {}, done: {}, ...(L.kn_sync_tomb || {})}, rt = {notes: {}, index: {}, done: {}, ...(remote.tomb || {})};
+      const remote = r.status === 204 ? {notes: {}, index: {}, done: {}, tags: {}, tomb: {notes: {}, index: {}, done: {}, tags: {}}} : await unlock(await r.text(), K.key);
+      const L = await store.get(['kn_notes', 'kn_index', 'kn_done', 'kn_tags', 'kn_sync_tomb']);
+      const lt = {notes: {}, index: {}, done: {}, tags: {}, ...(L.kn_sync_tomb || {})}, rt = {notes: {}, index: {}, done: {}, tags: {}, ...(remote.tomb || {})};
       const N = mergeMap(L.kn_notes, remote.notes, lt.notes, rt.notes);
       const I = mergeMap(L.kn_index, remote.index, lt.index, rt.index);
       const Dn = mergeMap(L.kn_done, remote.done, lt.done, rt.done);
-      const tomb = {notes: N.tomb, index: I.tomb, done: Dn.tomb};
+      const Tg = mergeMap(L.kn_tags, remote.tags, lt.tags, rt.tags);
+      const tomb = {notes: N.tomb, index: I.tomb, done: Dn.tomb, tags: Tg.tomb};
       const set = {};
       if (!same(N.map, L.kn_notes || {})) set.kn_notes = N.map;
       if (!same(I.map, L.kn_index || {})) set.kn_index = I.map;
       if (!same(Dn.map, L.kn_done || {})) set.kn_done = Dn.map;
+      if (!same(Tg.map, L.kn_tags || {})) set.kn_tags = Tg.map;
       if (!same(tomb, lt)) set.kn_sync_tomb = tomb;
       if (Object.keys(set).length) { applying = true; try { await store.set(set); } finally { setTimeout(() => { applying = false; }, 50); } }
-      const merged = {notes: N.map, index: I.map, done: Dn.map, tomb};
+      const merged = {notes: N.map, index: I.map, done: Dn.map, tags: Tg.map, tomb};
       const sig = JSON.stringify(merged);
-      if (sig !== lastPut && !same(merged, {notes: remote.notes || {}, index: remote.index || {}, done: remote.done || {}, tomb: rt})) {
+      if (sig !== lastPut && !same(merged, {notes: remote.notes || {}, index: remote.index || {}, done: remote.done || {}, tags: remote.tags || {}, tomb: rt})) {
         const p = await fetch(SYNC + K.doc, {method: 'PUT', body: await lock(merged, K.key), headers: {'Content-Type': 'text/plain'}});
         if (!p.ok) throw new Error('HTTP ' + p.status);
       }

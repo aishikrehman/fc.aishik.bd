@@ -544,3 +544,18 @@ tr.dh-isedit td:first-child{box-shadow:inset 4px 0 0 #6366f1}
 .dh-lock-b{border:0;background:transparent;cursor:pointer;font-size:14px;padding:2px 3px;opacity:.45}
 .dh-lock-b:hover,.dh-lock-b.on{opacity:1}
 tr:has(.dh-kn.done) td{opacity:.78}
+
+/* যাচাইয়ের কারণ (নিবন্ধন / ফোন) */
+td.dh-regcol,td.dh-phcol{min-width:120px;max-width:200px}
+.dh-tag{display:inline-block;margin:1px 2px 1px 0;padding:1px 7px;border-radius:10px;font-size:12px;line-height:1.5;cursor:pointer}
+.dh-tag.bad{background:#fde8e8;color:#9b1c1c;border:1px solid #f5b5b5}.dh-tag.ok{background:#e6f6ec;color:#166534;border:1px solid #a7dcb8}
+.dh-tag i{font-style:normal;opacity:.8}
+.dh-tag-add{border:1px dashed #94a3b8;background:transparent;border-radius:10px;padding:0 8px;cursor:pointer;color:#475569;font-size:13px}
+.dh-tag-opt{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:14px}.dh-tag-opt select{font:inherit;font-size:12px;max-width:180px}
+#dh-tagf{max-width:200px}
+/* some columns always in view while the table scrolls sideways: আবেদন আইডি (left) and চেক (right) */
+.v-data-table.dh-dt td.dh-idcell,.v-data-table.dh-dt th.dh-idcell{position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 4px -2px rgba(0,0,0,.18)}
+.v-data-table.dh-dt td.dh-kncol,.v-data-table.dh-dt th.dh-kncol{position:sticky;right:0;z-index:2;background:#fff;box-shadow:-2px 0 4px -2px rgba(0,0,0,.18)}
+.v-data-table.dh-dt thead th.dh-idcell,.v-data-table.dh-dt thead th.dh-kncol{z-index:3}
+tr.dh-isver td.dh-idcell,tr.dh-isver td.dh-kncol{background:#f0faf3}tr.dh-unver td.dh-idcell,tr.dh-unver td.dh-kncol{background:#fff8ea}
+tr.dh-isrej td.dh-idcell,tr.dh-isrej td.dh-kncol{background:#fdf0f0}tr.dh-isedit td.dh-idcell,tr.dh-isedit td.dh-kncol{background:#f1f2fe}
