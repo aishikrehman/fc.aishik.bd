@@ -571,3 +571,8 @@ tr.dh-isrej td.dh-idcell,tr.dh-isrej td.dh-kncol{background:#fdf0f0}tr.dh-isedit
 #dh-tag-pop .acts{display:flex;gap:6px;margin-top:10px}
 #dh-tag-pop .acts button{border:1px solid #cfd8e6;background:#fff;border-radius:8px;padding:5px 14px;cursor:pointer;font:600 14px Arial,"DH Purno","Nirmala UI",sans-serif}
 #dh-tag-pop .acts button[data-n="save"]{background:#1f63c6;border-color:#1f63c6;color:#fff}
+/* জন্ম নিবন্ধন: one line per member */
+.dh-reg-row{justify-content:space-between}
+.dh-reg-row .w{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dh-reg-row input.w{border:1px solid #d6dbe3;border-radius:6px;padding:2px 6px;font:inherit;font-size:13px}
+.dh-reg-row select{max-width:160px}

@@ -1728,10 +1728,18 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
     const mems = ((knIndex[id] || {}).members || []).map(m => m.n + (m.r ? ' (' + m.r + ')' : '')).filter(Boolean);
     const p = document.createElement('div');
     p.id = 'dh-tag-pop'; p.className = 'dh-note-pop';
+    // জন্ম নিবন্ধন: one line per member, each with its own result — several registrations can each have a problem.
+    // (Not checked yet → no member list: free lines where the name is typed.)
+    const regTags = TAGS.filter(t => t.g === 'reg');
+    const regCur = cur.filter(x => TAG[x.k].g === 'reg');
+    const people = [...new Set([...mems, ...regCur.map(x => x.who).filter(Boolean)])];
+    const sel = v => `<select data-reg><option value="">—</option>${regTags.map(t => `<option value="${t.k}" ${v === t.k ? 'selected' : ''}>${esc(t.t)}</option>`).join('')}</select>`;
+    const regRows = people.length
+      ? people.map(w => { const on = regCur.find(x => x.who === w); return `<label class="dh-tag-opt dh-reg-row" data-who="${esc(w)}"><span class="w">${esc(w)}</span>${sel(on && on.k)}</label>`; }).join('')
+      : [0, 1, 2].map(k => { const on = regCur[k]; return `<label class="dh-tag-opt dh-reg-row"><input type="text" class="w" placeholder="সদস্যের নাম" value="${esc(on && on.who || '')}">${sel(on && on.k)}</label>`; }).join('');
     p.innerHTML = `<b>যাচাইয়ের কারণ — ${toBn(id)}</b>` +
-      TAGS.map((t, n) => { const on = cur.find(x => x.k === t.k);
-        const head = n === 0 || TAGS[n - 1].g !== t.g ? `<div class="dh-tag-h">${t.g === 'reg' ? 'জন্ম নিবন্ধন' : 'ফোন'}</div>` : '';
-        return head + `<label class="dh-tag-opt"><input type="checkbox" value="${t.k}" ${on ? 'checked' : ''}> ${esc(t.t)}${t.who ? ` <select data-who="${t.k}"><option value="">কার?</option>${mems.map(m => `<option ${on && on.who === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>` : ''}</label>`; }).join('') +
+      `<div class="dh-tag-h">জন্ম নিবন্ধন</div>${regRows}` +
+      `<div class="dh-tag-h">ফোন</div>` + TAGS.filter(t => t.g === 'ph').map(t => `<label class="dh-tag-opt"><input type="checkbox" value="${t.k}" ${cur.some(x => x.k === t.k) ? 'checked' : ''}> ${esc(t.t)}</label>`).join('') +
       '<div class="acts"><button type="button" data-n="save">সেভ</button><button type="button" data-n="x">বাতিল</button></div>';
     document.body.appendChild(p);
     const rc = anchor.getBoundingClientRect();
@@ -1743,8 +1751,13 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
     p.addEventListener('click', async ev => {
       const k = ev.target.closest('[data-n]')?.dataset.n; if (!k) return;
       if (k === 'x') return close();
-      const mine = [...p.querySelectorAll('input[type=checkbox]:checked')].map(c => { const w = p.querySelector(`select[data-who="${c.value}"]`); return {k: c.value, ...(w && w.value ? {who: w.value} : {})}; });
-      const list = mine;
+      const reg = [...p.querySelectorAll('.dh-reg-row')].map(row => {
+        const k2 = row.querySelector('select[data-reg]').value;
+        const who = row.dataset.who || (row.querySelector('input.w') || {}).value || '';
+        return k2 ? {k: k2, ...(who.trim() ? {who: who.trim()} : {})} : null;
+      }).filter(Boolean);
+      const ph = [...p.querySelectorAll('input[type=checkbox]:checked')].map(c => ({k: c.value}));
+      const list = reg.concat(ph);
       const n = {...knTags};
       if (list.length) n[id] = {at: Date.now(), list}; else delete n[id];
       knTags = n;
