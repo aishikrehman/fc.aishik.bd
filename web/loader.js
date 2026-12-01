@@ -64,7 +64,8 @@
     const t = await (await fetch(BASE + 'khana/audit.html' + bust)).text();
     html = t
       .replace(/<head>/i, `<head><base href="${BASE}khana/"><script>window.__DH_BASE=${JSON.stringify(BASE)};<\/script><script src="${BASE}web/shim.js${bust}"><\/script>`)
-      .replace(/(<script src="[^"]+)(")/g, `$1${bust}$2`);
+      .replace(/(<script src="[^"?]+)(")/g, `$1${bust}$2`)
+      .replace(/(<link rel="stylesheet" href="[^"?]+)(")/g, `$1${bust}$2`);   // its stylesheet too: a new version shows at once
     return html;
   }
   async function ensureAudit() {

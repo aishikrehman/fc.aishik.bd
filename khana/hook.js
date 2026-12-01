@@ -276,11 +276,14 @@
     try {
       const a = authOf();
       const url = apiBase() + '/api/v1/family-card/applications/applied/' + encodeURIComponent(pid);
-      const g = await origFetch(url + '?lang=bn', {headers: a.headers, credentials: a.cred ? 'include' : 'same-origin'});
-      if (!g.ok) return reply({error: 'HTTP ' + g.status});
-      const j = await g.json();
-      const find = (o, k, d = 0) => { if (!o || typeof o !== 'object' || d > 4) return undefined; if (k in o) return o[k]; for (const v of Object.values(o)) { const f = find(v, k, d + 1); if (f !== undefined) return f; } return undefined; };
-      const now = {verified: find(j, 'verified') ?? null, rejectCount: +(find(j, 'reject_count') || 0)};
+      // the state (verified, reject_count) is in the LIST rows, not in the application's own data: the page of the
+      // list the site showed last, else the whole list (fetched as the table does it; kept a minute)
+      const pick = items => (items || []).find(x => x && String(x.id) === String(pid));
+      let row = null;
+      for (const L of [...lists.values()].reverse()) { const f = findList(L.tmpl); row = f && pick(f.items); if (row) break; }
+      if (!row || !readOnly) for (const k of [...lists.keys()].reverse()) { try { const r2 = pick(await fetchAll(k)); if (r2) { row = r2; break; } } catch (err) { /* next list */ } }
+      if (!row) return reply({error: 'notinlist'});
+      const now = {verified: row.verified == null ? null : +row.verified, rejectCount: +(row.reject_count || 0)};
       if (readOnly) return reply({ok: true, now});
       if (verified !== 0 && verified !== 1) return reply({error: 'bad'});
       if (verified === 0 && !String(comment || '').trim()) return reply({error: 'comment', now});
@@ -291,6 +294,7 @@
         body: JSON.stringify({verified, comment: String(comment || '').trim()})});
       let msg = ''; try { const t = await r.json(); msg = t && (t.message || t.msg) || ''; } catch (err) { /* no body */ }
       if (!r.ok) return reply({error: 'HTTP ' + r.status, msg});
+      row.verified = verified; if (verified === 0) row.reject_count = now.rejectCount + 1;
       reply({ok: true, msg, now: {verified, rejectCount: now.rejectCount + (verified === 0 ? 1 : 0)}});
     } catch (err) { reply({error: String(err && err.message || err)}); }
   });

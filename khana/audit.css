@@ -236,20 +236,29 @@ table.addr tr.diff td { background: var(--s2bg); }
 .cmp-b.sm{margin-left:0;font-size:12px;padding:1px 8px}
 
 /* সিদ্ধান্ত: the site's যাচাই and the helper's own marks */
-.decide { margin: 12px 0 4px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--panel) 92%, #1f63c6 8%); display: grid; gap: 8px; }
+.decide { margin: 14px 0 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); display: grid; gap: 10px; }
+.decide .dc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.decide .dc-head h3 { margin: 0; font-size: 16px; }
+.decide .dc-st { font-weight: 600; font-size: 13px; padding: 3px 12px; border-radius: 999px; background: var(--chip, #eef2f7); color: var(--muted, #475569); }
+.decide .dc-st.ok { background: var(--okbg); color: var(--ok); }
+.decide .dc-st.bad { background: var(--s4bg); color: var(--s4); }
+.decide .dc-st.wait { background: #fff4d6; color: #8a5a00; }
+.decide .dc-cmt-wrap { display: grid; gap: 4px; }
+.decide textarea, #dc-pane textarea { width: 100%; box-sizing: border-box; font: inherit; line-height: 1.5; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg, #fff); color: inherit; resize: vertical; min-height: 70px; }
+.decide textarea:focus, #dc-pane textarea:focus { outline: 2px solid #93c5fd; border-color: #60a5fa; }
+.decide .dc-link { justify-self: start; border: 0; background: none; padding: 0; color: #1f63c6; font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; }
 .decide .dc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.decide textarea, #dc-pane textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: inherit; resize: vertical; }
-.decide .dc-st { font-weight: 600; }
-.decide .dc-st.ok, .decide .chip.ok { background: var(--okbg); color: var(--ok); }
-.decide .dc-st.bad, .decide .chip.bad { background: var(--s4bg); color: var(--s4); }
+.decide .dc-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.decide .dc-lbl { font-size: 13px; color: var(--muted, #64748b); margin-right: 2px; }
+.decide .chip.ok { background: var(--okbg); color: var(--ok); }
+.decide .chip.bad { background: var(--s4bg); color: var(--s4); }
 .btn.ok { color: #fff; background: #15803d; border-color: #15803d; }
 .btn.ok:hover { background: #166534; }
-.btn:disabled { opacity: .5; cursor: not-allowed; }
-.btn.on { border-color: #1f63c6; color: #1f63c6; background: color-mix(in srgb, #1f63c6 10%, var(--panel)); }
-.btn.ghost { background: transparent; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.on { border-color: #1f63c6; color: #1f63c6; background: color-mix(in srgb, #1f63c6 9%, var(--panel)); }
 .decide .dc-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 #dc-pane:empty { display: none; }
-#dc-pane { display: grid; gap: 6px; padding: 8px; border: 1px dashed var(--line); border-radius: 10px; }
+#dc-pane { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg, #f8fafc); }
 #dc-pane .dc-h { font-weight: 700; margin-top: 4px; }
 #dc-pane .dc-reg { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 #dc-pane .dc-reg select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; max-width: 60%; }

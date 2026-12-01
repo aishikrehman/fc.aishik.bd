@@ -567,19 +567,25 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
   function decideHtml(a) {
     const id = a.id, tl = tagList(id), s = siteState[id];
     const noPid = !a.pid;
+    const stCls = s ? (s.verified === 1 ? 'ok' : s.verified === 0 ? 'bad' : 'wait') : '';
+    // two parts: the site's decision (status · comment · buttons), then the helper's own marks
     return `<div class="decide" id="decide">
-      <div class="dc-row"><b>সাইটে যাচাই</b>
-        <span class="chip dc-st ${s ? (s.verified === 1 ? 'ok' : s.verified === 0 ? 'bad' : '') : ''}" id="dc-st">${noPid ? 'সাইটের আইডি জানা নেই' : stateText(s)}${s && s.rejectCount ? ` · প্রত্যাখ্যান ${toBn(s.rejectCount)} বার` : ''}</span>
+      <div class="dc-head"><h3>সাইটে যাচাই</h3>
+        <span class="dc-st ${stCls}" id="dc-st">${noPid ? 'সাইটের আইডি জানা নেই' : stateText(s)}${s && s.rejectCount ? ` · প্রত্যাখ্যান ${toBn(s.rejectCount)} বার` : ''}</span></div>
+      <div class="dc-cmt-wrap">
+        <textarea id="dc-cmt" rows="3" placeholder="মন্তব্য — সাইটে যাবে (প্রত্যাখ্যানে অবশ্যই লাগবে)"></textarea>
+        <button class="dc-link" id="dc-fill" type="button">অসঙ্গতিগুলো মন্তব্যে বসান</button>
+      </div>
+      <div class="dc-row">
         <button class="btn ok" id="dc-yes" type="button" ${noPid ? 'disabled' : ''}>✔ যাচাইকৃত</button>
         <button class="btn danger" id="dc-no" type="button" ${noPid || (s && s.rejectBlocked) ? 'disabled' : ''} title="${s && s.rejectBlocked ? 'সাইটের নিয়মে একবার প্রত্যাখ্যাত আবেদন আবার প্রত্যাখ্যান করা যায় না' : 'মন্তব্য লাগবে'}">✖ প্রত্যাখ্যান</button>
-        <button class="btn small ghost" id="dc-fill" type="button" title="অসঙ্গতি ও করণীয় মন্তব্যে বসান">অসঙ্গতি বসান</button>
+        ${s && s.rejectBlocked ? '<span class="muted small">আগে একবার প্রত্যাখ্যাত — সাইটের নিয়মে এখন শুধু "যাচাইকৃত" করা যায়</span>' : ''}
       </div>
-      ${s && s.rejectBlocked ? '<p class="muted small">এটি আগে একবার প্রত্যাখ্যাত হয়েছে — সাইটের নিয়মে এখন শুধু "যাচাইকৃত" করা যায়।</p>' : ''}
-      <textarea id="dc-cmt" rows="3" placeholder="মন্তব্য — সাইটে যাবে (প্রত্যাখ্যানে অবশ্যই লাগবে)"></textarea>
-      <div class="dc-row">
-        <button class="btn ${done[id] ? 'on' : ''}" id="dc-lock" type="button" title="স্থায়ীভাবে চেক করা — আর কখনো আবার চেক হবে না">🔒 ${done[id] ? 'স্থায়ী' : 'স্থায়ী করুন'}</button>
-        <button class="btn ${notes[id] ? 'on' : ''}" id="dc-note" type="button">📝 নোট</button>
-        <button class="btn ${tl.length ? 'on' : ''}" id="dc-tag" type="button">🏷 কারণ${tl.length ? ' (' + toBn(tl.length) + ')' : ''}</button>
+      <div class="dc-marks">
+        <span class="dc-lbl">হেল্পারের চিহ্ন</span>
+        <button class="btn small ${done[id] ? 'on' : ''}" id="dc-lock" type="button" title="স্থায়ীভাবে চেক করা — আর কখনো আবার চেক হবে না">🔒 ${done[id] ? 'স্থায়ী' : 'স্থায়ী করুন'}</button>
+        <button class="btn small ${notes[id] ? 'on' : ''}" id="dc-note" type="button">📝 নোট</button>
+        <button class="btn small ${tl.length ? 'on' : ''}" id="dc-tag" type="button">🏷 কারণ${tl.length ? ' (' + toBn(tl.length) + ')' : ''}</button>
         ${tl.length ? `<span class="dc-tags">${tl.map(x => `<span class="chip ${TAG[x.k].bad ? 'bad' : 'ok'}">${esc(TAG[x.k].t)}${x.who ? ' — ' + esc(x.who) : ''}</span>`).join('')}</span>` : ''}
       </div>
       <div id="dc-pane"></div>
@@ -595,13 +601,14 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
   const siteErr = r => r.error === 'nohost' || r.error === 'timeout' ? 'fc.bhata.gov.bd-এর কোনো পাতা খোলা পাওয়া যায়নি — তালিকার পাতাটি খোলা রেখে আবার চাপুন।'
     : r.error === 'reject_used' ? 'সাইটের নিয়মে এই আবেদন আগে একবার প্রত্যাখ্যাত — আবার প্রত্যাখ্যান করা যায় না।'
     : r.error === 'comment' ? 'প্রত্যাখ্যানের জন্য মন্তব্য লিখুন।'
+    : r.error === 'notinlist' ? 'সাইটের তালিকায় এই আবেদন পাওয়া যায়নি — তালিকার পাতায় (জমাকৃত তালিকা) গিয়ে আবার চেষ্টা করুন।'
     : /HTTP 40[13]/.test(r.error || '') ? 'সাইট অনুমতি দেয়নি (লগইন শেষ হয়ে থাকতে পারে) — তালিকার পাতা রিফ্রেশ করে আবার চেষ্টা করুন।'
     : 'সাইটে সংরক্ষণ হয়নি: ' + (r.msg || r.error || 'অজানা কারণ');
   async function refreshSite(a) {
     if (!a.pid) return;
     const r = await askSite({pid: a.pid, readOnly: true});
     if (r && r.ok && r.now) { siteState[a.id] = r.now; if (selected === a.id) renderDetail(); }
-    else if (selected === a.id && $('#dc-st')) $('#dc-st').textContent = r && r.error === 'nohost' ? 'তালিকার পাতা খোলা নেই' : 'অবস্থা জানা যায়নি';
+    else if (selected === a.id && $('#dc-st')) $('#dc-st').textContent = r && r.error === 'nohost' ? 'তালিকার পাতা খোলা নেই' : r && r.error === 'notinlist' ? 'তালিকায় পাওয়া যায়নি' : 'অবস্থা জানা যায়নি';
   }
   function bindDecide(a) {
     const id = a.id;
