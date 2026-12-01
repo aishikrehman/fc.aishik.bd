@@ -3212,17 +3212,6 @@ draw();
 
   // খানা নিরীক্ষা's ✔ যাচাইকৃত / ✖ প্রত্যাখ্যাত (or just "what is its state now?"): this page sends it with its login
   // (khana/hook.js), then the list is asked again so the row shows the new state
-  let vfReq = 0;
-  const toHook = msg => new Promise(res => {
-    const req = ++vfReq;
-    const h = e => {
-      if (e.source !== window || !e.data || !e.data.dhVerified || e.data.dhVerified.req !== req) return;
-      window.removeEventListener('message', h); clearTimeout(t); res(e.data.dhVerified);
-    };
-    window.addEventListener('message', h);
-    const t = setTimeout(() => { window.removeEventListener('message', h); res({error: 'timeout'}); }, 30000);
-    window.postMessage({dhVerifyApp: {req, ...msg}}, location.origin);
-  });
   // May this application be rejected again? The SITE decides: its own যাচাই window's rule (rejectAlreadyUsed) is asked
   // with this application's count, so when DSS changes that rule on the site the helper follows by itself. Where the
   // site's list is not on this page, its present rule is kept: once rejected = no second rejection.
@@ -3240,22 +3229,32 @@ draw();
   chrome.runtime.onMessage.addListener((m, _s, reply) => {
     if (!m || m.type !== 'knVerifyApi') return;
     (async () => {
-      const cur = await toHook({pid: m.pid, readOnly: true});
-      if (!cur.ok) return reply(cur);
-      const now = {...cur.now, rejectBlocked: siteBlocksReject(cur.now.rejectCount)};
+      // the application's state straight from the site's API: its জমাকৃত list searched by the application ID (the
+      // same request the list's search box makes) — no matter which page or list is open here
+      const root = document.querySelector('#app') && document.querySelector('#app').__vue__;
+      const ax = root && root.$axios;
+      if (!ax || typeof ax.get !== 'function') return reply({error: 'noaxios'});
+      let row = null;
+      try {
+        const g = await ax.get('family-card/applications/applied', {params: {page: 1, per_page: 20, search: m.appId || m.pid, lang: 'bn'}});
+        const listOf = o => Array.isArray(o) ? o : (o && typeof o === 'object' ? Object.values(o).map(listOf).find(Boolean) : null);
+        const items = listOf(g && g.data) || [];
+        row = items.find(x => x && m.pid && String(x.id) === String(m.pid)) || items.find(x => x && String(x.application_id) === String(m.appId));
+      } catch (err) { const rsp = err && err.response; return reply({error: rsp ? 'HTTP ' + rsp.status : String(err && err.message || err), msg: (rsp && rsp.data && rsp.data.message) || ''}); }
+      if (!row) return reply({error: 'notinlist'});
+      m.pid = row.id;                                                 // the site's own id for this application
+      const rc0 = +(row.reject_count || 0);
+      const now = {verified: row.verified == null ? null : +row.verified, rejectCount: rc0, rejectBlocked: siteBlocksReject(rc0), pid: row.id};
       if (m.readOnly) return reply({ok: true, now});
       if (m.verified === 0 && now.rejectBlocked) return reply({error: 'reject_used', now});
       // sent with the site's OWN request object ($axios — its base address, login and every header its interceptors add,
       // e.g. "role"), exactly as its যাচাই window sends it
-      const root = document.querySelector('#app') && document.querySelector('#app').__vue__;
-      const ax = root && root.$axios;
-      if (!ax || typeof ax.patch !== 'function') return reply({error: 'noaxios'});
       const comment = String(m.comment || '').trim();
       try {
         const res = await ax.patch('family-card/applications/applied/' + encodeURIComponent(m.pid) + '/verify', {verified: m.verified, comment});
         const rc = now.rejectCount + (m.verified === 0 ? 1 : 0);
         setTimeout(() => { const s = siteSearchButton(); if (s) s.click(); }, 300);
-        reply({ok: true, msg: (res && res.data && res.data.message) || '', now: {verified: m.verified, rejectCount: rc, rejectBlocked: siteBlocksReject(rc)}});
+        reply({ok: true, msg: (res && res.data && res.data.message) || '', now: {verified: m.verified, rejectCount: rc, rejectBlocked: siteBlocksReject(rc), pid: m.pid}});
       } catch (err) {
         const rsp = err && err.response;
         reply({error: rsp ? 'HTTP ' + rsp.status : String(err && err.message || err), msg: (rsp && rsp.data && rsp.data.message) || '', now});

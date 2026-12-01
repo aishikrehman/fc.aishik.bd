@@ -570,19 +570,18 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
   const stateText = s => !s ? 'দেখা হচ্ছে…' : s.verified === 1 ? 'যাচাইকৃত' : s.verified === 0 ? 'প্রত্যাখ্যাত' : 'যাচাই হয়নি';
   function decideHtml(a) {
     const id = a.id, tl = tagList(id), s = siteState[id];
-    const noPid = !a.pid;
     const stCls = s ? (s.verified === 1 ? 'ok' : s.verified === 0 ? 'bad' : 'wait') : '';
     // two parts: the site's decision (status · comment · buttons), then the helper's own marks
     return `<div class="decide" id="decide">
       <div class="dc-head"><h3>সাইটে যাচাই</h3>
-        <span class="dc-st ${stCls}" id="dc-st">${noPid ? 'সাইটের আইডি জানা নেই' : stateText(s)}${s && s.rejectCount ? ` · প্রত্যাখ্যান ${toBn(s.rejectCount)} বার` : ''}</span></div>
+        <span class="dc-st ${stCls}" id="dc-st">${stateText(s)}${s && s.rejectCount ? ` · প্রত্যাখ্যান ${toBn(s.rejectCount)} বার` : ''}</span></div>
       <div class="dc-cmt-wrap">
         <textarea id="dc-cmt" rows="3" placeholder="মন্তব্য — সাইটে যাবে (প্রত্যাখ্যানে অবশ্যই লাগবে)"></textarea>
         <button class="dc-link" id="dc-fill" type="button">অসঙ্গতিগুলো মন্তব্যে বসান</button>
       </div>
       <div class="dc-row">
-        <button class="btn ok" id="dc-yes" type="button" ${noPid ? 'disabled' : ''}>✔ যাচাইকৃত</button>
-        <button class="btn danger" id="dc-no" type="button" ${noPid || (s && s.rejectBlocked) ? 'disabled' : ''} title="${s && s.rejectBlocked ? 'সাইটের নিয়মে একবার প্রত্যাখ্যাত আবেদন আবার প্রত্যাখ্যান করা যায় না' : 'মন্তব্য লাগবে'}">✖ প্রত্যাখ্যান</button>
+        <button class="btn ok" id="dc-yes" type="button">✔ যাচাইকৃত</button>
+        <button class="btn danger" id="dc-no" type="button" ${s && s.rejectBlocked ? 'disabled' : ''} title="${s && s.rejectBlocked ? 'সাইটের নিয়মে একবার প্রত্যাখ্যাত আবেদন আবার প্রত্যাখ্যান করা যায় না' : 'মন্তব্য লাগবে'}">✖ প্রত্যাখ্যান</button>
         ${s && s.rejectBlocked ? '<span class="muted small">আগে একবার প্রত্যাখ্যাত — সাইটের নিয়মে এখন শুধু "যাচাইকৃত" করা যায়</span>' : ''}
       </div>
       <div class="dc-marks">
@@ -606,12 +605,11 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
     : r.error === 'reject_used' ? 'সাইটের নিয়মে এই আবেদন আগে একবার প্রত্যাখ্যাত — আবার প্রত্যাখ্যান করা যায় না।'
     : r.error === 'comment' ? 'প্রত্যাখ্যানের জন্য মন্তব্য লিখুন।'
     : r.error === 'noaxios' ? 'যে fc.bhata পাতা থেকে খোলা হয়েছে সেটি পুরো লোড হয়নি — তালিকার পাতাটি রিফ্রেশ করে আবার চেষ্টা করুন।'
-    : r.error === 'notinlist' ? 'সাইটের তালিকায় এই আবেদন পাওয়া যায়নি — তালিকার পাতায় (জমাকৃত তালিকা) গিয়ে আবার চেষ্টা করুন।'
+    : r.error === 'notinlist' ? 'সাইটের জমাকৃত তালিকায় এই আবেদন খুঁজে পাওয়া যায়নি (আইডি দিয়ে খোঁজা হয়েছে)।'
     : /HTTP 40[13]/.test(r.error || '') ? 'সাইট অনুমতি দেয়নি (লগইন শেষ হয়ে থাকতে পারে) — তালিকার পাতা রিফ্রেশ করে আবার চেষ্টা করুন।'
     : 'সাইটে সংরক্ষণ হয়নি: ' + (r.msg || r.error || 'অজানা কারণ');
   async function refreshSite(a) {
-    if (!a.pid) return;
-    const r = await askSite({pid: a.pid, readOnly: true});
+    const r = await askSite({appId: a.id, pid: a.pid, readOnly: true});
     if (r && r.ok && r.now) { siteState[a.id] = r.now; if (selected === a.id) renderDetail(); }
     else if (selected === a.id && $('#dc-st')) $('#dc-st').textContent = r && r.error === 'nohost' ? 'তালিকার পাতা খোলা নেই' : r && r.error === 'notinlist' ? 'তালিকায় পাওয়া যায়নি' : 'অবস্থা জানা যায়নি';
   }
@@ -626,7 +624,7 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
       if (!confirm(`আবেদন ${toBn(id)} (${a.applicant.nameBn || ''}) সাইটে ${what} হিসেবে সংরক্ষণ হবে${cmt ? ', মন্তব্যসহ' : ''}।${verified === 0 ? '\nসাইটের নিয়মে একবার প্রত্যাখ্যাত আবেদন আর প্রত্যাখ্যান করা যায় না।' : ''}\n\nসংরক্ষণ করবেন?`)) return;
       ['#dc-yes', '#dc-no'].forEach(s => { if ($(s)) $(s).disabled = true; });
       status('সাইটে সংরক্ষণ হচ্ছে…');
-      const r = await askSite({pid: a.pid, verified, comment: cmt});
+      const r = await askSite({appId: a.id, pid: (siteState[id] && siteState[id].pid) || a.pid, verified, comment: cmt});
       if (r && r.ok) { siteState[id] = r.now; status(`✔ সাইটে ${what} হিসেবে সংরক্ষণ হয়েছে।${r.msg ? ' (' + r.msg + ')' : ''}`); }
       else { if (r && r.now) siteState[id] = r.now; status(siteErr(r || {}), true); }
       if (selected === id) renderDetail();

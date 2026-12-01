@@ -266,23 +266,6 @@
     const L = [...lists.values()].pop();
     return lastAuth || (L ? {headers: L.req.headers, cred: L.req.cred} : {headers: {}, cred: false});
   };
-  // খানা নিরীক্ষা's সাইটে যাচাই: an application's state (verified, reject_count) as the site's list shows it
-  window.addEventListener('message', async e => {
-    if (e.source !== window || !e.data || !e.data.dhVerifyApp) return;
-    const {req, pid, readOnly} = e.data.dhVerifyApp;
-    const reply = o => window.postMessage({dhVerified: {req, ...o}}, location.origin);
-    try {
-      // the state (verified, reject_count) is in the LIST rows, not in the application's own data: the page of the
-      // list the site showed last, else the whole list (fetched as the table does it; kept a minute)
-      const pick = items => (items || []).find(x => x && String(x.id) === String(pid));
-      let row = null;
-      for (const L of [...lists.values()].reverse()) { const f = findList(L.tmpl); row = f && pick(f.items); if (row) break; }
-      if (!row || !readOnly) for (const k of [...lists.keys()].reverse()) { try { const r2 = pick(await fetchAll(k)); if (r2) { row = r2; break; } } catch (err) { /* next list */ } }
-      if (!row) return reply({error: 'notinlist'});
-      const now = {verified: row.verified == null ? null : +row.verified, rejectCount: +(row.reject_count || 0)};
-      reply({ok: true, now});                              // (the save itself: content.js, with the site's own $axios)
-    } catch (err) { reply({error: String(err && err.message || err)}); }
-  });
   window.addEventListener('message', async e => {
     if (e.source !== window || !e.data || !(e.data.dhFetchApp || e.data.dhFetchLookups)) return;
     if (e.data.dhFetchApp) {
