@@ -696,7 +696,7 @@
       if (bar && bar.dataset.mode === 'chk') backToNormal(true);
       return;
     }
-    startFinder('chk', mode, mode === 'yes' ? '✔ চেক হয়েছে' : '✖ চেক হয়নি');
+    startFinder('chk', mode, ({yes: '✔ চেক হয়েছে', no: '✖ চেক হয়নি', nodone: '🙈 স্থায়ী বাদে', done: '🔒 স্থায়ী'}[mode]));
   }
   function chkMatches(items, mode) {
     const F = items.map(flatItem);
@@ -708,16 +708,17 @@
     if (!idKey) idKey = keys.find(k => /application.?(id|no)|app.?(id|no)|tracking/i.test(k));
     if (!idKey) return null;
     const list = [];
-    F.forEach((x, i) => { const id = idOf(x, idKey), done = !!knIndex[id]; if (done === (mode === 'yes')) list.push({i, id}); });
+    const ok = id => mode === 'yes' ? !!knIndex[id] : mode === 'no' ? !knIndex[id] && !knDone[id] : mode === 'done' ? !!knDone[id] : !knDone[id];
+    F.forEach((x, i) => { const id = idOf(x, idKey); if (ok(id)) list.push({i, id}); });
     return list;
   }
   async function showChk({items, error}, mode) {
-    const name = mode === 'yes' ? '✔ চেক হয়েছে' : '✖ চেক হয়নি';
+    const name = ({yes: '✔ চেক হয়েছে', no: '✖ চেক হয়নি', nodone: '🙈 স্থায়ী বাদে', done: '🔒 স্থায়ী'}[mode]);
     const body = editBox(name);
     if (!items) { body.innerHTML = `<p>পুরো তালিকা আনা যায়নি${error ? ' (' + esc(error) + ')' : ''}।</p>`; return; }
     const list = chkMatches(items, mode);
     if (!list) { body.innerHTML = '<p>সাইটের তথ্যে আবেদন আইডির ঘর পাওয়া যায়নি।</p>'; return; }
-    if (!list.length) { body.innerHTML = `<p>${toBn(items.length)}টি আবেদনের মধ্যে ${mode === 'yes' ? 'কোনোটিই এখনো চেক করা হয়নি' : 'সবগুলোই চেক করা হয়েছে'}।</p>`; return; }
+    if (!list.length) { body.innerHTML = `<p>${toBn(items.length)}টি আবেদনের মধ্যে ${mode === 'yes' ? 'কোনোটিই এখনো চেক করা হয়নি' : mode === 'done' ? 'কোনোটিই স্থায়ী চিহ্নিত নয়' : mode === 'nodone' ? 'সবগুলোই স্থায়ী চিহ্নিত' : 'সবগুলোই চেক করা হয়েছে'}।</p>`; return; }
     if (await showInTable(list, `${name}: <b>${toBn(list.length)}টি</b> আবেদন — পুরো তালিকা (${toBn(items.length)}টি) থেকে`)) {
       const bar = document.getElementById('dh-shown'); if (bar) bar.dataset.mode = 'chk';
       return;
@@ -900,7 +901,7 @@
   // all = true: every application again (🔁 সব আবার চেক), not only the unchecked ones
   async function checkItems(F, K, label, all) {
     const box = () => editBox(label);
-    const todo = F.map(x => K.idKey ? K.idOf(x, K.idKey) : '').filter(id => id && (all || !knIndex[id]));
+    const todo = F.map(x => K.idKey ? K.idOf(x, K.idKey) : '').filter(id => id && !knDone[id] && (all || !knIndex[id]));
     if (!todo.length) return true;
     if (batchRun) { box().innerHTML = '<p>আগের চেক চলছে — শেষ হলে আবার চাপুন।</p>'; return false; }
     // the fast PDF address is learned from one normal check (a background tab) if it is not known yet
@@ -1294,7 +1295,7 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
       `<button type="button" class="dh-chip2" id="dh-check-page" title="এই পাতার যেসব আবেদন এখনো চেক হয়নি, সবগুলো একটার পর একটা খানা নিরীক্ষায় চেক — এই ট্যাবেই থাকুন। পরের পাতায় গিয়ে আবার চাপুন।">🧾 এই পাতার সব চেক</button>` +
       `<button type="button" class="dh-chip2" id="dh-print-rem" title="মন্তব্যসহ বা সব আবেদন — এই পাতা, বা পুরো তালিকার ক্রম (যেমন ১–২০০) — এক পাতায় অনেকগুলো (A4 আড়াআড়ি), সরেজমিনের জন্য">🖨 প্রিন্ট</button>` +
       `<span class="dh-seg" id="dh-chkf" role="group" aria-label="চেক অনুযায়ী ছাঁকুন (সব পাতা)" title="খানা নিরীক্ষায় চেক হয়েছে কি না — পুরো তালিকা (সব পাতা) থেকে; সাইটের ফিল্টারও সাথে থাকে">` +
-      [['all', 'চেক: সব'], ['yes', '✔ চেক হয়েছে'], ['no', '✖ চেক হয়নি']].map(([k, t]) => `<button type="button" data-c="${k}" class="${chkMode === k ? 'on' : ''}">${t}</button>`).join('') + `</span>`;
+      [['all', 'চেক: সব'], ['yes', '✔ চেক হয়েছে'], ['no', '✖ চেক হয়নি'], ['nodone', '🙈 স্থায়ী লুকান'], ['done', '🔒 স্থায়ী']].map(([k, t]) => `<button type="button" data-c="${k}" class="${chkMode === k ? 'on' : ''}">${t}</button>`).join('') + `</span>`;
     if (st.innerHTML !== html) {
       st.innerHTML = html;
       st.querySelector('#dh-find-edit').onclick = findEdited;
@@ -1508,6 +1509,8 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
     return (await wait) && (await knWaitIndex(id, before, 120000));
   }
   async function batchCheck(ids, opt = {}) {
+    ids = ids.filter(id => !knDone[id]);                           // 🔒 permanent ones are never checked again
+    if (!ids.length) return;
     if (batchRun) { batchQueue.push(...ids.filter(x => !batchQueue.includes(x))); return; }   // the rest wait their turn
     const run = batchRun = {stop: false, done: 0, fail: [], total: ids.length, active: 0, started: Date.now(), of: opt.of, skip: opt.skip || 0, noLink: opt.noLink || 0};
     let conc = opt.inline ? 1 : await parallelSetting();
@@ -1592,14 +1595,16 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
   //   not checked yet → "🧾 চেক" button
   //   checked         → the label "✔ n বার · score" IS the button (click = check again); "↗" opens the full result
   //   📝              → a short note of your own, kept in this browser (kn_notes), shown under the label
-  let knIndex = {}, knNotes = {};
+  // 🔒 "স্থায়ীভাবে চেক করা হয়েছে" (kn_done {id: {at}}): never checked again — not by any button — and can be hidden
+  let knIndex = {}, knNotes = {}, knDone = {};
   const knWaiters = [], knState = {};
   try {
-    chrome.storage.local.get(['kn_index', 'kn_notes']).then(d => { knIndex = d.kn_index || {}; knNotes = d.kn_notes || {}; apply(); });
+    chrome.storage.local.get(['kn_index', 'kn_notes', 'kn_done']).then(d => { knIndex = d.kn_index || {}; knNotes = d.kn_notes || {}; knDone = d.kn_done || {}; apply(); });
     chrome.storage.onChanged.addListener((ch, area) => {
-      if (area !== 'local' || !(ch.kn_index || ch.kn_notes)) return;
+      if (area !== 'local' || !(ch.kn_index || ch.kn_notes || ch.kn_done)) return;
       if (ch.kn_index) { knIndex = ch.kn_index.newValue || {}; knWaiters.splice(0).forEach(w => w()); }
       if (ch.kn_notes) knNotes = ch.kn_notes.newValue || {};
+      if (ch.kn_done) knDone = ch.kn_done.newValue || {};
       clearTimeout(timer); timer = setTimeout(apply, 200);
     });
   } catch (e) { /* extension reloaded: marks come back after a page refresh */ }
@@ -1615,12 +1620,14 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
   });
   const whenBn = t => new Date(t).toLocaleString('bn-BD', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'});
   function renderKnCell(c, id) {
-    const st = knState[id], x = knIndex[id], note = knNotes[id];
-    const sig = [id, st, x && x.n, x && x.score, x && x.lvl, x && x.at, note && note.text].join('|');
+    const st = knState[id], x = knIndex[id], note = knNotes[id], done = knDone[id];
+    const sig = [id, st, x && x.n, x && x.score, x && x.lvl, x && x.at, note && note.text, done && done.at].join('|');
     if (c.dataset.sig === sig) return;
     c.dataset.sig = sig; c.dataset.id = id;
     let main;
-    if (st === 'busy') main = '<span class="dh-kn busy" title="পুরো আবেদনের তথ্য আনা ও যাচাই হচ্ছে — এই ট্যাবেই থাকুন">⏳ চেক হচ্ছে…</span>';
+    if (done) main = `<span class="dh-kn done" title="${esc('স্থায়ীভাবে চেক করা হয়েছে (' + whenBn(done.at) + ') — আর চেক হবে না। খুলতে 🔒 চাপুন।' + (x ? '\n' + toBn(x.n) + ' বার চেক · ঝুঁকি-স্কোর ' + toBn(x.score) : ''))}">🔒 স্থায়ী${x ? ' · ' + toBn(x.score) : ''}</span>` +
+      (x ? `<button type="button" class="dh-kn-go" data-k="open" title="পুরো ফলাফল (খানা নিরীক্ষা পাতা)" aria-label="পুরো ফলাফল">↗</button>` : '');
+    else if (st === 'busy') main = '<span class="dh-kn busy" title="পুরো আবেদনের তথ্য আনা ও যাচাই হচ্ছে — এই ট্যাবেই থাকুন">⏳ চেক হচ্ছে…</span>';
     else if (st === 'wait') main = '<span class="dh-kn wait" title="এই চেক সারিতে আছে — আগেরগুলো শেষ হলে শুরু হবে">… অপেক্ষায়</span>';
     else if (st === 'fail') main = '<button type="button" class="dh-kn fail" data-k="check" title="পিডিএফ আনা যায়নি — প্রিভিউ পাতায় &quot;আবেদন ডাউনলোড করুন&quot; বোতাম আছে কি না দেখে আবার চাপুন">⚠ হয়নি — আবার</button>';
     else if (x) {
@@ -1629,7 +1636,8 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
       main = `<button type="button" class="dh-kn l${x.lvl || 0}" data-k="check" title="${esc(tip)}">✔ ${toBn(x.n)} বার · ${toBn(x.score)}</button>` +
         `<button type="button" class="dh-kn-go" data-k="open" title="পুরো ফলাফল (খানা নিরীক্ষা পাতা)" aria-label="পুরো ফলাফল">↗</button>`;
     } else main = '<button type="button" class="dh-chk" data-k="check" title="পুরো আবেদনপত্র (পিডিএফ) খানা নিরীক্ষায় চেক — এই ট্যাবেই">🧾 চেক</button>';
-    c.innerHTML = `<div class="dh-knrow">${main}<button type="button" class="dh-note-b${note ? ' has' : ''}" data-k="note" title="${note ? esc('নোট: ' + note.text + '\n(' + whenBn(note.at) + ')') : 'নোট রাখুন'}" aria-label="নোট">📝</button></div>` +
+    const lock = `<button type="button" class="dh-lock-b${done ? ' on' : ''}" data-k="lock" title="${done ? 'স্থায়ী চিহ্ন তুলে দিন (আবার চেক করা যাবে)' : 'স্থায়ীভাবে চেক করা হয়েছে — আর কখনো চেক হবে না, চাইলে তালিকা থেকে লুকানো যাবে'}" aria-label="স্থায়ী">${done ? '🔒' : '🔓'}</button>`;
+    c.innerHTML = `<div class="dh-knrow">${main}${lock}<button type="button" class="dh-note-b${note ? ' has' : ''}" data-k="note" title="${note ? esc('নোট: ' + note.text + '\n(' + whenBn(note.at) + ')') : 'নোট রাখুন'}" aria-label="নোট">📝</button></div>` +
       (note ? `<div class="dh-note-t" data-k="note" title="${esc(note.text)}">${esc(note.text)}</div>` : '');
   }
   // clicks inside any "চেক" cell (one listener for the whole page)
@@ -1642,6 +1650,7 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
     if (b.dataset.k === 'check') checkInline(id);
     else if (b.dataset.k === 'open') { try { chrome.runtime.sendMessage({type: 'knOpen', force: true, id}); } catch (err) { /* reloaded */ } }
     else if (b.dataset.k === 'note') noteEditor(id, b);
+    else if (b.dataset.k === 'lock') toggleDone(id);
   }, true);
   function noteEditor(id, anchor) {
     document.getElementById('dh-note-pop')?.remove();
@@ -1674,8 +1683,16 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
     if (r) { r.classList.toggle('dh-checking', st === 'busy' || st === 'wait'); if (L.ver != null) renderKnCell(knCell(r), id); }
     if (st === 'fail') setTimeout(() => { if (knState[id] === 'fail') { delete knState[id]; const rr = rowById(id); if (rr && L.ver != null) renderKnCell(knCell(rr), id); } }, 15000);
   }
+  async function toggleDone(id) {
+    const n = {...knDone};
+    if (n[id]) { if (!confirm('আবেদন ' + toBn(id) + ' থেকে "স্থায়ীভাবে চেক করা হয়েছে" চিহ্ন তুলে দেবেন? এরপর আবার চেক করা যাবে।')) return; delete n[id]; }
+    else n[id] = {at: Date.now()};
+    knDone = n;
+    try { await chrome.storage.local.set({kn_done: n}); } catch (err) { /* reloaded */ }
+    apply();
+  }
   function checkInline(id) {
-    if (!id) return;
+    if (!id || knDone[id]) return;
     const r = rowById(id);
     if (r) { r.hidden = false; r.classList.add('dh-flash'); setTimeout(() => r.classList.remove('dh-flash'), 2400); }
     batchCheck([id], {inline: true});

@@ -539,3 +539,8 @@ tr.dh-isver td:first-child{box-shadow:inset 4px 0 0 #22a35a}
 tr.dh-unver td:first-child{box-shadow:inset 4px 0 0 #e8a33a}
 tr.dh-isrej td:first-child{box-shadow:inset 4px 0 0 #dc4c4c}
 tr.dh-isedit td:first-child{box-shadow:inset 4px 0 0 #6366f1}
+/* 🔒 স্থায়ীভাবে চেক করা হয়েছে */
+.dh-kn.done{background:#eef2f7;color:#334155;border:1px solid #cbd5e1;cursor:default}
+.dh-lock-b{border:0;background:transparent;cursor:pointer;font-size:14px;padding:2px 3px;opacity:.45}
+.dh-lock-b:hover,.dh-lock-b.on{opacity:1}
+tr:has(.dh-kn.done) td{opacity:.78}

@@ -12,7 +12,7 @@
   if (window.__dhWeb) { window.__dhWeb.toast('DSS Helper আগেই চালু আছে।'); return; }
   const me = document.currentScript && document.currentScript.src;
   const BASE = window.__DH_BASE = (me ? me.replace(/web\/loader\.js.*$/, '') : 'https://fc.aishik.bd/');
-  const V = window.__DH_VER = '5.25';
+  const V = window.__DH_VER = '5.26';
   const bust = '?v=' + V;
 
   const toast = t => {
@@ -70,6 +70,7 @@
       css('styles.css');
       await load('newtab.js');
       await load('content.js');
+      await load('khana/sync.js');                         // notes and check summaries follow your fc.bhata account to every device
       ensureAudit();
       // On a phone/tab a reload switches the helper off (Chrome there runs no add-ons), so avoid accidental reloads:
       // no pull-down-to-refresh, and a warning before leaving while a check is still running
