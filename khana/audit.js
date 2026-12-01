@@ -455,7 +455,7 @@ ${P.length ? P.map((f, i) => `<tr><td>${toBn(i + 1)}</td><td><span class="sev s$
       ['সদস্য সংখ্যা', a => toBn((a.members || []).length)],
       ['ঘর (দেয়াল / ছাদ / মেঝে)', a => [a.pmt.wall, a.pmt.roof, a.pmt.floor].filter(Boolean).join(' / ')],
       ['জমি', a => a.pmt.land], ['পানি / টয়লেট', a => [a.pmt.water, a.pmt.toilet].filter(Boolean).join(' / ')],
-      ['সম্পদ', a => (a.pmt.assets || []).join(', ')],
+      ['সম্পদ', a => [...(a.pmt.assets || [])].sort().join(', ')],
       ['টাকা ব্যবহার', a => ((a.money && a.money.rows) || []).map(r => r.what + ' ' + toBn(r.amt)).join(', ')],
     ];
     const cell = (vals, i) => {
