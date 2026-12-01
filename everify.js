@@ -55,6 +55,15 @@
     return best >= 0.999 ? '✔' : best >= 0.8 ? '≈' : '✖';
   };
 
+  const BNCH = /[\u0980-\u09FF]/;
+  function twoWay(fcBn, fcEn, evVals) {
+    const evBn = evVals.filter(v => BNCH.test(v)), evEn = evVals.filter(v => !BNCH.test(v) && /[a-z]/i.test(v));
+    const bn = verdict([fcBn], evBn), enV = verdict([fcEn], evEn);
+    const parts = [bn !== '—' ? 'বাং ' + bn : '', enV !== '—' ? 'ইং ' + enV : ''].filter(Boolean);
+    if (!parts.length) return verdict([fcBn, fcEn], evVals);          // nothing to pair by script: compare all
+    if (parts.length === 1 || bn === enV) return bn !== '—' ? bn : enV;
+    return parts.join(' · ');
+  }
   // ── the result page: label → values (Bangla and English cells) ──
   const FIELDS = {
     name: /registered\s*person'?s?\s*name|নিবন্ধিত\s*ব্যক্তির\s*নাম|^name\b|ব্যক্তির\s*নাম/i,
@@ -120,7 +129,7 @@
 #dh-ev .acts button.p{background:#1e4e8c;color:#fff}#dh-ev .muted{color:#64748b;font-size:12px}`;
   document.head.appendChild(css);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-  const cls = v => v === '✔' ? 'ok' : v === '≈' ? 'near' : v === '✖' ? 'bad' : 'muted';
+  const cls = v => /✖/.test(v) ? 'bad' : /≈/.test(v) ? 'near' : /✔/.test(v) ? 'ok' : 'muted';
   const head = () => `<header><b>জন্ম নিবন্ধন যাচাই${q.items.length > 1 ? ` — ${toBn(Math.min(q.i + 1, q.items.length))}/${toBn(q.items.length)}` : ''}</b><button type="button" data-a="close" title="বন্ধ" aria-label="বন্ধ">✕</button></header>`;
   function show(html) { panel.innerHTML = head() + `<div class="b">${html}</div>`; if (!panel.isConnected) document.body.appendChild(panel); }
   panel.addEventListener('click', e => {
@@ -156,10 +165,10 @@
   function compare(r) {
     const it = cur();
     const rows = [
-      ['নাম', verdict([it.name, it.en], r.name), [it.name, it.en].filter(Boolean).join(' / '), r.name.join(' / ')],
+      ['নাম', twoWay(it.name, it.en, r.name), [it.name, it.en].filter(Boolean).join(' / '), r.name.join(' / ')],
       ['জন্ম তারিখ', !it.dob || !dobOf(r.dob) ? '—' : en(it.dob) === dobOf(r.dob) ? '✔' : '✖', toBn(it.dob || ''), r.dob.join(' / ')],
-      ['পিতার নাম', verdict([it.father, it.fatherEn], r.father), [it.father, it.fatherEn].filter(Boolean).join(' / '), r.father.join(' / ')],
-      ['মাতার নাম', verdict([it.mother, it.motherEn], r.mother), [it.mother, it.motherEn].filter(Boolean).join(' / '), r.mother.join(' / ')],
+      ['পিতার নাম', twoWay(it.father, it.fatherEn, r.father), [it.father, it.fatherEn].filter(Boolean).join(' / '), r.father.join(' / ')],
+      ['মাতার নাম', twoWay(it.mother, it.motherEn, r.mother), [it.mother, it.motherEn].filter(Boolean).join(' / '), r.mother.join(' / ')],
     ];
     q.res[q.i] = {who: it.name || it.en || it.brn, rel: it.rel || '', rows: rows.map(x => [x[0], x[1]])};
     save();
@@ -167,7 +176,7 @@
     show(`<p>${who(it)}</p>
       <table><tr><th></th><th>ফ্যামিলি কার্ড</th><th>জন্ম নিবন্ধন</th><th></th></tr>
       ${rows.map(([k, v, a, b]) => `<tr><th>${k}</th><td>${esc(a) || '<span class="muted">—</span>'}</td><td>${esc(b) || '<span class="muted">—</span>'}</td><td class="${cls(v)}">${v}</td></tr>`).join('')}</table>
-      <p class="muted">✔ হুবহু এক · ≈ প্রায় এক (বানানে সামান্য তফাত) · ✖ ভিন্ন — ভিন্ন হলে আবেদনে সংশোধন দরকার কি না দেখুন।</p>
+      <p class="muted">✔ হুবহু এক · ≈ প্রায় এক (বানানে সামান্য তফাত) · ✖ ভিন্ন · বাং/ইং = বাংলা ও ইংরেজি আলাদা ফল — ভিন্ন হলে আবেদনে সংশোধন দরকার কি না দেখুন।</p>
       <div class="acts">${last ? '<button type="button" class="p" data-a="next">শেষ — সারাংশ</button>' : '<button type="button" class="p" data-a="next">পরের জন →</button>'}<button type="button" data-a="again">আবার খুঁজুন</button></div>`);
   }
   function summary() {
