@@ -114,7 +114,23 @@
     return out.name.length || out.father.length || out.mother.length ? out : null;
   }
   const MON = {jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12};
-  const dobOf = vals => { for (const v of vals) { const w = en(v).match(/(d{1,2})(?:st|nd|rd|th)?s+([A-Za-z]{3})[a-z]*,?s+(d{4})/); if (w && MON[w[2].toLowerCase()]) return w[3] + '-' + String(MON[w[2].toLowerCase()]).padStart(2, '0') + '-' + w[1].padStart(2, '0'); const d = en(v).match(/(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/); if (d) return d[1] ? `${d[1]}-${d[2].padStart(2, '0')}-${d[3].padStart(2, '0')}` : `${d[6]}-${d[5].padStart(2, '0')}-${d[4].padStart(2, '0')}`; } return ''; };
+  // a date in any of the usual shapes — 16/07/2016, 16-07-2016, 2016-07-16, 16 July 2016 — whatever spaces or
+  // invisible characters sit between the parts
+  const pad2 = x => String(x).padStart(2, '0');
+  const dobOf = vals => {
+    for (const v of vals) {
+      const t = en(v);
+      const w = t.match(/(\d{1,2})(?:st|nd|rd|th)?[^\dA-Za-z]+([A-Za-z]{3})[a-z]*[^\d]+(\d{4})/);
+      if (w && MON[w[2].toLowerCase()]) return `${w[3]}-${pad2(MON[w[2].toLowerCase()])}-${pad2(w[1])}`;
+      const g = t.match(/\d+/g) || [];
+      for (let k = 0; k + 2 < g.length; k++) {
+        const [a, b, c] = g.slice(k, k + 3);
+        if (a.length === 4 && +b >= 1 && +b <= 12 && +c >= 1 && +c <= 31) return `${a}-${pad2(+b)}-${pad2(+c)}`;
+        if (c.length === 4 && +b >= 1 && +b <= 12 && +a >= 1 && +a <= 31) return `${c}-${pad2(+b)}-${pad2(+a)}`;
+      }
+    }
+    return '';
+  };
 
   // ── the panel ──
   const panel = document.createElement('div');
