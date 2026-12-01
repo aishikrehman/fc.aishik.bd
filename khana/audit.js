@@ -355,7 +355,7 @@
       <div class="card"><h2>অসঙ্গতি ও করণীয়</h2>
         ${F.length ? `<div class="flags">${cats.map(c => `<div class="cat"><h3>${esc(c.name)}</h3>${c.list.map(f => `
           <div class="flag"><div><span class="chip sev-${f.sev}">${f.sev}</span><span class="code">${f.code}</span></div>
-          <div><div>${esc(f.msg)}${f.batch ? '<span class="tag">ব্যাচ</span>' : ''}${(f.with || []).some(w => apps[w]) ? `<button type="button" class="cmp-b" data-cmp="${esc(f.with.filter(w => apps[w]).join(','))}" title="এই আবেদন আর মিলে যাওয়া আবেদন পাশাপাশি — নতুন ট্যাবে">⚖ মিলিয়ে দেখুন</button>` : ''}${f.field ? '<span class="tag">সরেজমিন</span>' : ''}</div>${f.fix ? `<div class="fix">${esc(f.fix)}</div>` : ''}</div></div>`).join('')}</div>`).join('')}</div>`
+          <div><div>${esc(f.msg)}${f.batch ? '<span class="tag">ব্যাচ</span>' : ''}${f.code !== 'KN-133' && (f.with || []).some(w => apps[w]) ? `<button type="button" class="cmp-b" data-cmp="${esc(f.with.filter(w => apps[w]).join(','))}" title="এই আবেদন আর মিলে যাওয়া আবেদন পাশাপাশি — নতুন ট্যাবে">⚖ মিলিয়ে দেখুন</button>` : ''}${f.field ? '<span class="tag">সরেজমিন</span>' : ''}</div>${f.fix ? `<div class="fix">${esc(f.fix)}</div>` : ''}</div></div>`).join('')}</div>`).join('')}</div>`
           : '<p class="clean">✔ কোনো অসঙ্গতি পাওয়া যায়নি।</p>'}
       </div>
       <div class="card"><h2>আবেদন ও কার্যক্রম</h2>${kv({...(S.top || {}), ...(S.program || {}), 'পিডিএফ প্রস্তুতির সময়': (a.prepText || '').replace(/^.*?:\s*/, '')})}</div>
@@ -445,22 +445,24 @@ ${P.length ? P.map((f, i) => `<tr><td>${toBn(i + 1)}</td><td><span class="sev s$
     const place = p => p ? [p.village, p.ward != null ? 'ওয়ার্ড ' + toBn(p.ward) : '', p.union].filter(Boolean).join(', ') : '';
     const rows = [
       ['আবেদনের তারিখ', a => a.appDateText || ''],
-      ['নাম', a => a.applicant.nameBn], ['নাম (ইংরেজি)', a => a.applicant.nameEn],
-      ['পিতা', a => a.applicant.fatherBn], ['মাতা', a => a.applicant.motherBn], ['স্বামী/স্ত্রী', spouse],
-      ['এনআইডি', a => a.applicant.nid], ['জন্ম তারিখ', a => dob(a.applicant.dob)], ['মোবাইল', a => en(a.applicant.mobile)],
+      ['নাম', a => a.applicant.nameBn, 1], ['নাম (ইংরেজি)', a => a.applicant.nameEn, 1],
+      ['পিতা', a => a.applicant.fatherBn, 1], ['মাতা', a => a.applicant.motherBn, 1], ['স্বামী/স্ত্রী', spouse, 1],
+      ['এনআইডি', a => a.applicant.nid, 1], ['জন্ম তারিখ', a => dob(a.applicant.dob), 1], ['মোবাইল', a => en(a.applicant.mobile), 1],
       ['স্থায়ী ঠিকানা', a => place(a.perm) + (a.perm && a.perm.address ? ' — ' + a.perm.address : '')],
       ['তথ্য সংগ্রহের ঠিকানা', a => place(a.coll)],
       ['তথ্যসংগ্রাহক', a => a.entry && a.entry.name],
-      ['ব্যাংক হিসাব', a => a.bank ? ((a.bank.bank || '') + ' ' + en(a.bank.accNo || '')).trim() : ''],
+      ['ব্যাংক', a => a.bank ? (a.bank.bank || '') : ''],
+      ['হিসাব নম্বর', a => a.bank ? en(a.bank.accNo || '').replace(/\D/g, '') : '', 1],
       ['সদস্য সংখ্যা', a => toBn((a.members || []).length)],
       ['ঘর (দেয়াল / ছাদ / মেঝে)', a => [a.pmt.wall, a.pmt.roof, a.pmt.floor].filter(Boolean).join(' / ')],
       ['জমি', a => a.pmt.land], ['পানি / টয়লেট', a => [a.pmt.water, a.pmt.toilet].filter(Boolean).join(' / ')],
       ['সম্পদ', a => [...(a.pmt.assets || [])].sort().join(', ')],
       ['টাকা ব্যবহার', a => ((a.money && a.money.rows) || []).map(r => r.what + ' ' + toBn(r.amt)).join(', ')],
     ];
-    const cell = (vals, i) => {
+    // same village, data collector, bank, house type… is normal for neighbours: only who-it-is values are marked
+    const cell = (vals, i, ident) => {
       const v = vals[i] || '';
-      const same = v && vals.filter(x => x && norm(x) === norm(v)).length > 1;
+      const same = ident && v && vals.filter(x => x && norm(x) === norm(v)).length > 1;
       return `<td class="${same ? 'same' : ''}">${esc(v) || '<span class="na">—</span>'}</td>`;
     };
     const photo = a => { const p = a.photos && a.photos.photo; return p ? `<img src="${esc(p)}" alt="আবেদনকারীর ছবি">` : ''; };
@@ -473,9 +475,9 @@ ${P.length ? P.map((f, i) => `<tr><td>${toBn(i + 1)}</td><td><span class="sev s$
       return `<tr><td class="${nmHit ? 'same' : ''}">${esc(m.nameBn || m.nameEn)}<div class="sm">${esc(m.rel || '')}${m.age != null ? ' · ' + toBn(m.age) + ' বছর' : ''}</div></td>` +
         `<td class="${idHit ? 'same' : ''}">${esc(en(m.idNo))}<div class="sm">${dob(m.dob)}</div></td></tr>`;
     }).join('')}</table></td>`).join('');
-    const body = rows.map(([label, fn]) => {
+    const body = rows.map(([label, fn, ident]) => {
       const vals = A.map(a => { try { return String(fn(a) ?? ''); } catch (e) { return ''; } });
-      return `<tr><th>${label}</th>${vals.map((v, i) => cell(vals, i)).join('')}</tr>`;
+      return `<tr><th>${label}</th>${vals.map((v, i) => cell(vals, i, ident)).join('')}</tr>`;
     }).join('');
     const css = `body{margin:0;font:15px/1.5 "Noto Sans Bengali","Nirmala UI",system-ui,sans-serif;color:#16233a;background:#f5f7fb}
 header{background:#14365f;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -496,7 +498,7 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
 <div class="wrap"><table class="cmp"><thead><tr><th></th>${A.map(a => `<th>${toBn(a.id)}</th>`).join('')}</tr></thead><tbody>
 <tr><th>ছবি</th>${A.map(a => `<td>${photo(a)}</td>`).join('')}</tr>${body}
 <tr><th>সদস্য<div class="sm">নাম · সম্পর্ক · বয়স / নম্বর · জন্ম</div></th>${members}</tr>
-</tbody></table><p class="legend"><i>হলুদ</i> = দুই আবেদনে হুবহু এক (নাম, নম্বর, মোবাইল, ঠিকানা…) — একই খানা দুবার কি না, নাকি আলাদা খানা, সরেজমিনে দেখুন।</p></div></body></html>`;
+</tbody></table><p class="legend"><i>হলুদ</i> = পরিচয়ের তথ্য দুই আবেদনে হুবহু এক (নাম, পিতা-মাতা, পরিচয় নম্বর, জন্ম তারিখ, মোবাইল, হিসাব নম্বর, সদস্য) — একই মানুষ/খানা দুবার কি না সরেজমিনে দেখুন। একই গ্রাম, তথ্যসংগ্রাহক বা ঘরের ধরন মেলা স্বাভাবিক, তাই সেগুলো চিহ্নিত নয়।</p></div></body></html>`;
     // FC Browser (Android app) has no second tab: show it in place of খানা নিরীক্ষা, with a way back
     const w = (window.FCApp || (window.parent && window.parent.FCApp)) ? null : window.open('', 'dh-compare-' + ids.join('-'));
     if (!w) {
