@@ -3133,6 +3133,15 @@ draw();
     const mem = appData && Array.isArray(appData.family_members) ? appData.family_members : null;
     const rows = [...t.querySelectorAll('tbody tr')].filter(r => r.cells.length > 3);
     const ready = [], queue = [];
+    // a child's parents = the applicant and the spouse (see khana/audit.js evItem); anyone else: own father/mother
+    const relOf = z => String((z && z.relationship && (z.relationship.value_bn || z.relationship.value_en)) || '');
+    const parentsOf = x => {
+      if (!x || !/ছেলে|মেয়ে|পুত্র|কন্যা|সন্তান|son|daughter/i.test(relOf(x))) return {father: (x && x.father_name_bn) || '', mother: (x && x.mother_name_bn) || ''};
+      const husband = (mem || []).find(z => /স্বামী|husband/i.test(relOf(z))), wife = (mem || []).find(z => /স্ত্রী|wife/i.test(relOf(z)));
+      const ap = {bn: (appData && appData.name_bn) || '', en: (appData && appData.name_en) || ''};
+      if (husband || !wife) return {mother: ap.bn, motherEn: ap.en, father: husband ? husband.name_bn || '' : '', fatherEn: husband ? husband.name_en || '' : ''};
+      return {father: ap.bn, fatherEn: ap.en, mother: wife.name_bn || '', motherEn: wife.name_en || ''};
+    };
     rows.forEach((r, i) => {
       const cellEl = r.cells[iId];
       if (!cellEl) return;
@@ -3163,7 +3172,7 @@ draw();
         return;
       }
       const href = 'https://everify.bdris.gov.bd/#dhq=' + encodeURIComponent(JSON.stringify({items: [{brn: id, dob: ymd(dob), name: (x && x.name_bn) || '', en: (x && x.name_en) || '',
-        rel: norm(r.cells[2] ? r.cells[2].textContent : ''), father: (x && x.father_name_bn) || '', mother: (x && x.mother_name_bn) || ''}], i: 0, app: previewId() || ''}));
+        rel: norm(r.cells[2] ? r.cells[2].textContent : ''), ...parentsOf(x)}], i: 0, app: previewId() || ''}));
       if (a.getAttribute('href') !== href) {
         a.href = href; a.removeAttribute('aria-disabled');
         a.textContent = 'everify ↗';
@@ -3171,7 +3180,7 @@ draw();
       }
       ready.push(href);
       queue.push({brn: id, dob: ymd(dob), name: (x && x.name_bn) || norm(r.cells[0] ? r.cells[0].textContent : ''), en: (x && x.name_en) || norm(r.cells[1] ? r.cells[1].textContent : ''),
-        rel: norm(r.cells[2] ? r.cells[2].textContent : ''), father: (x && x.father_name_bn) || '', mother: (x && x.mother_name_bn) || ''});
+        rel: norm(r.cells[2] ? r.cells[2].textContent : ''), ...parentsOf(x)});
     });
     // one button for every member at once, next to the section title
     const card = t.closest('.detail-card'), title = card && card.querySelector('.detail-card-title');

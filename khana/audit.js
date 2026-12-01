@@ -217,11 +217,25 @@
   const fmtTime = t => t ? new Date(t).toLocaleString('bn-BD', {day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'}) : '—';
   const isBrnMember = m => m.idNo && (R.isBrnType(m.idType) || (m.idNo.length === 17 && m.age != null && m.age < 18));
   const evUrls = a => a.members.filter(m => m.rel !== 'নিজ' && isBrnMember(m)).map(m => `https://everify.bdris.gov.bd/#dh=${encodeURIComponent(m.idNo + ',' + (m.dob && m.dob.valid ? R.isoDob(m.dob) : ''))}`);
+  // a child's birth registration names the applicant and the spouse as parents: applicant woman → mother = applicant,
+  // father = husband (none in the list → not compared); applicant man → the other way round. Anyone else: own parents.
+  const CHILD = /ছেলে|মেয়ে|পুত্র|কন্যা|সন্তান|son|daughter/i;
+  function evItem(a, m) {
+    let father = m.fatherBn || '', fatherEn = '', mother = m.motherBn || '', motherEn = '';
+    if (CHILD.test(m.rel || '')) {
+      const ap = a.applicant || {}, mem = a.members || [];
+      const husband = mem.find(x => /স্বামী|husband/i.test(x.rel || '')), wife = mem.find(x => /স্ত্রী|wife/i.test(x.rel || ''));
+      const male = /পুরুষ|male/i.test(ap.gender || '') && !/মহিলা|নারী|female/i.test(ap.gender || '');
+      if (husband || (!wife && !male)) { mother = ap.nameBn || ''; motherEn = ap.nameEn || ''; father = husband ? husband.nameBn || '' : ''; fatherEn = husband ? husband.nameEn || '' : ''; }
+      else { father = ap.nameBn || ''; fatherEn = ap.nameEn || ''; mother = wife ? wife.nameBn || '' : ''; motherEn = wife ? wife.nameEn || '' : ''; }
+    }
+    return {brn: m.idNo, dob: m.dob && m.dob.valid ? R.isoDob(m.dob) : '', name: m.nameBn, en: m.nameEn, rel: m.rel, father, fatherEn, mother, motherEn};
+  }
   const everify = m => {
     const brn = m.idNo && (R.isBrnType(m.idType) || (m.idNo.length === 17 && m.age != null && m.age < 18));
     if (!brn) return '';
     const dob = m.dob && m.dob.valid ? R.isoDob(m.dob) : '';
-    return `<a class="btn small ev" target="_blank" rel="noopener" href="https://everify.bdris.gov.bd/#dhq=${encodeURIComponent(JSON.stringify({items: [{brn: m.idNo, dob, name: m.nameBn, en: m.nameEn, rel: m.rel, father: m.fatherBn, mother: m.motherBn}], i: 0, app: selected || ''}))}" title="everify-তে জন্ম নিবন্ধন যাচাই — নম্বর ও জন্ম তারিখ বসানো থাকবে, ক্যাপচা আপনি লিখবেন">✔ everify</a>`;
+    return `<a class="btn small ev" target="_blank" rel="noopener" href="https://everify.bdris.gov.bd/#dhq=${encodeURIComponent(JSON.stringify({items: [{...evItem(apps[selected] ? apps[selected].app : {members: []}, m), dob}], i: 0, app: selected || ''}))}" title="everify-তে জন্ম নিবন্ধন যাচাই — নম্বর ও জন্ম তারিখ বসানো থাকবে, ক্যাপচা আপনি লিখবেন">✔ everify</a>`;
   };
 
   // ───────────── list ─────────────
@@ -378,8 +392,7 @@
     // every birth registration in ONE everify tab, one after another; each result compared with the FC data
     // (name, date of birth, father's and mother's names)
     if ($('#act-ev')) $('#act-ev').onclick = () => {
-      const items = a.members.filter(m => m.rel !== 'নিজ' && isBrnMember(m)).map(m => ({brn: m.idNo, dob: m.dob && m.dob.valid ? R.isoDob(m.dob) : '',
-        name: m.nameBn, en: m.nameEn, rel: m.rel, father: m.fatherBn, mother: m.motherBn}));
+      const items = a.members.filter(m => m.rel !== 'নিজ' && isBrnMember(m)).map(m => evItem(a, m));
       const w = window.open('https://everify.bdris.gov.bd/#dhq=' + encodeURIComponent(JSON.stringify({items, i: 0, app: a.id, at: Date.now()})), 'dh-everify');
       if (w) try { w.focus(); } catch (e) { /* ignore */ }
     };

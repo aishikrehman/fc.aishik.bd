@@ -158,8 +158,8 @@
     const rows = [
       ['নাম', verdict([it.name, it.en], r.name), [it.name, it.en].filter(Boolean).join(' / '), r.name.join(' / ')],
       ['জন্ম তারিখ', !it.dob || !dobOf(r.dob) ? '—' : en(it.dob) === dobOf(r.dob) ? '✔' : '✖', toBn(it.dob || ''), r.dob.join(' / ')],
-      ['পিতার নাম', verdict([it.father, it.fatherEn], r.father), it.father || '', r.father.join(' / ')],
-      ['মাতার নাম', verdict([it.mother, it.motherEn], r.mother), it.mother || '', r.mother.join(' / ')],
+      ['পিতার নাম', verdict([it.father, it.fatherEn], r.father), [it.father, it.fatherEn].filter(Boolean).join(' / '), r.father.join(' / ')],
+      ['মাতার নাম', verdict([it.mother, it.motherEn], r.mother), [it.mother, it.motherEn].filter(Boolean).join(' / '), r.mother.join(' / ')],
     ];
     q.res[q.i] = {who: it.name || it.en || it.brn, rel: it.rel || '', rows: rows.map(x => [x[0], x[1]])};
     save();
