@@ -524,15 +524,30 @@ MST NARGIS AKTER: 1, 3, 5`;
     });
     // KN-133: forms with ≥85% identical answers (ignoring answers nearly everyone shares)
     const keys = ['headAge', 'headEdu', 'spouseEdu', 'labour', 'land', 'remit', 'wall', 'dining', 'kitchen', 'water', 'toilet', 'assetsText', 'roof', 'rooms', 'location', 'floor', 'fuel', 'electricity', 'ownership', 'lpgKg', 'dieselKg', 'size', 'children'];
+    const near = {};
     if (list.length >= 3) {
       const common = keys.filter(k => { const c = new Map(); list.forEach(a => c.set(String(a.pmt[k]), (c.get(String(a.pmt[k])) || 0) + 1)); return Math.max(...c.values()) / list.length >= 0.9; });
       const use = keys.filter(k => !common.includes(k));
       if (use.length >= 5) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
         const a = list[i], b = list[j];
         const same = use.filter(k => String(a.pmt[k]) === String(b.pmt[k])).length / use.length;
-        if (same * 100 >= +st.sameAnswersPct) { add(a.id, 'KN-133', 'উচ্চ', 'অন্য আবেদনের সাথে মিল', `আবেদন ${toBn(b.id)}-এর সাথে ${toBn(Math.round(same * 100))}% উত্তর হুবহু এক`, 'কপি করে বসানো কি না সরেজমিনে দেখুন।', [b.id]); add(b.id, 'KN-133', 'উচ্চ', 'অন্য আবেদনের সাথে মিল', `আবেদন ${toBn(a.id)}-এর সাথে ${toBn(Math.round(same * 100))}% উত্তর হুবহু এক`, 'কপি করে বসানো কি না সরেজমিনে দেখুন।', [a.id]); }
+        if (same * 100 >= +st.sameAnswersPct) {
+          const p = Math.round(same * 100);
+          (near[a.id] = near[a.id] || []).push({id: b.id, pct: p});
+          (near[b.id] = near[b.id] || []).push({id: a.id, pct: p});
+        }
       }
     }
+    // neighbours often answer the PMT alike (same village, same kind of house): ONE information line per application,
+    // not a problem, with each similar application listed so it can be compared side by side
+    Object.entries(near).forEach(([id, ps]) => {
+      ps.sort((x, y) => y.pct - x.pct);
+      const lo = ps[ps.length - 1].pct, hi = ps[0].pct;
+      add(id, 'KN-133', 'তথ্য', 'অন্য আবেদনের সাথে মিল',
+        `${toBn(ps.length)}টি আবেদনের সাথে পিএমটি উত্তর প্রায় এক (${toBn(lo)}${hi !== lo ? '–' + toBn(hi) : ''}%) — পাশাপাশি খানায় এটা স্বাভাবিক`,
+        'সন্দেহ হলে পাশাপাশি মিলিয়ে দেখুন।', ps.map(x => x.id));
+      out[id][out[id].length - 1].pairs = ps;
+    });
     // KN-060: identical spending split everywhere
     if (list.length >= 5) {
       const c = new Map(); list.forEach(a => { const k = a.money.rows.map(r => r.what + ':' + r.amt).sort().join('|'); c.set(k, (c.get(k) || 0) + 1); });
