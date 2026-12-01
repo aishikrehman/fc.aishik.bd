@@ -698,8 +698,8 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
     if ($('#tab-batch').classList.contains('on')) renderBatch();
     // its own tab (fc.bhata.gov.bd/khana-nirikkha#<id>): the address follows the open application, so a reload keeps it
     if (window.__dhAuditTab && selected && decodeURIComponent(location.hash.slice(1)) !== selected) {
-      // (the full path: the page's <base> points at the helper's files)
-      try { history.replaceState(null, '', location.pathname + location.search + '#' + encodeURIComponent(selected)); } catch (e) { /* ignore */ }
+      // (the full address: the page's <base> points at the helper's files)
+      try { history.replaceState(null, '', location.origin + location.pathname + location.search + '#' + encodeURIComponent(selected)); } catch (e) { /* ignore */ }
     }
   }
 
