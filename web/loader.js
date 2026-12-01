@@ -57,10 +57,33 @@
     wrap.style.display = 'flex';
     if (id) try { frame.contentWindow.location.hash = encodeURIComponent(id); } catch (e) { /* ignore */ }
   }
+  // খানা নিরীক্ষা in its OWN TAB (like the extension always did). The tab starts as about:blank from this page, so it
+  // shares this page's store (IndexedDB) and stays in step; it only shows — the hidden frame above does the reading.
+  // Opened straight from a click (browsers block tabs opened later); if a tab cannot be opened (blocked, or the
+  // FC Browser app), খানা নিরীক্ষা shows over the page instead.
+  let tab = null;
+  function openAudit(id, viaClick) {
+    if (window.FCApp) return showAudit(id);
+    if (tab && !tab.closed) {
+      try { if (id) tab.postMessage({dhSelect: id}, location.origin); tab.focus(); } catch (e) { /* ignore */ }
+      return;
+    }
+    let w = null;
+    try { w = window.open('', 'dh-khana-nirikkha'); } catch (e) { w = null; }
+    if (!w) return showAudit(id);
+    tab = w;
+    // the named tab may already hold খানা নিরীক্ষা (opened earlier from this page): then only select
+    try { if (w.__dhAuditTab) { if (id) w.postMessage({dhSelect: id}, location.origin); w.focus(); return; } } catch (e) { /* other origin: rewrite */ }
+    auditHtml().then(h => {
+      const head = `<script>window.__dhAuditTab=1;window.__dhViewer=1;window.__DH_WANT=${JSON.stringify(id || '')};</script>`;
+      try { w.document.open(); w.document.write(h.replace(/<head>/i, '<head>' + head)); w.document.close(); w.focus(); } catch (e) { tab = null; showAudit(id); }
+    });
+    if (!viaClick) { /* opened from a message: some browsers block it — the overlay above is the fallback */ }
+  }
   async function reloadAudit() { if (!frame) return ensureAudit(); html = null; frame.srcdoc = await auditHtml(); }
-  window.__dhWeb = {ensureAudit, showAudit, reloadAudit, toast};
+  window.__dhWeb = {ensureAudit, showAudit, openAudit, reloadAudit, toast};
   // the extension's toolbar button
-  window.addEventListener('message', e => { if (e.source === window && e.data && e.data.dhShowAudit) showAudit(); });
+  window.addEventListener('message', e => { if (e.source === window && e.data && e.data.dhShowAudit) openAudit(); });
 
   (async () => {
     try {
@@ -91,7 +114,7 @@
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = '🧾 খানা নিরীক্ষা';
       b.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147482000;padding:8px 14px;border:0;border-radius:20px;background:#14365f;color:#fff;font:14px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer';
-      b.onclick = () => showAudit();
+      b.onclick = () => openAudit(null, true);
       document.body.appendChild(b);
       // the helper learns the list (and the login headers) from the table's next request: ask the table once more
       if (!auto || missed) setTimeout(() => { const s = [...document.querySelectorAll('button')].find(x => /অনুসন্ধান/.test(x.textContent)); if (s) s.click(); }, 600);

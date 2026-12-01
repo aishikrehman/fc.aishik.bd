@@ -1398,7 +1398,7 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
       document.body.appendChild(b);
       b.addEventListener('click', e => { const x = e.target.closest('[data-b]'); if (!x) return;
         if (x.dataset.b === 'stop' && batchRun) { batchRun.stop = true; x.textContent = 'থামানো হচ্ছে…'; }
-        if (x.dataset.b === 'open') try { chrome.runtime.sendMessage({type: 'knOpen', force: true}); } catch (err) { /* reloaded */ }
+        if (x.dataset.b === 'open') { if (window.__dhWeb) window.__dhWeb.openAudit(null, true); else try { chrome.runtime.sendMessage({type: 'knOpen', force: true}); } catch (err) { /* reloaded */ } }
         if (x.dataset.b === 'close') b.remove(); });
     }
     const fin = run.done + run.fail.length, pct = run.total ? Math.round(fin / run.total * 100) : 0;
@@ -1649,8 +1649,12 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
     e.stopPropagation(); e.preventDefault();
     const id = b.closest('td.dh-kncol').dataset.id;
     if (!id) return;
-    if (b.dataset.k === 'check') checkInline(id);
-    else if (b.dataset.k === 'open') { try { chrome.runtime.sendMessage({type: 'knOpen', force: true, id}); } catch (err) { /* reloaded */ } }
+    if (b.dataset.k === 'check') {
+      // one application: খানা নিরীক্ষা opens in its own tab now (from the click — tabs opened later are blocked) and shows this result when ready
+      if (window.__dhWeb && !batchRun && !knDone[id]) window.__dhWeb.openAudit(id, true);
+      checkInline(id);
+    }
+    else if (b.dataset.k === 'open') { if (window.__dhWeb) window.__dhWeb.openAudit(id, true); else try { chrome.runtime.sendMessage({type: 'knOpen', force: true, id}); } catch (err) { /* reloaded */ } }
     else if (b.dataset.k === 'note') noteEditor(id, b);
     else if (b.dataset.k === 'lock') toggleDone(id);
   }, true);

@@ -10,6 +10,8 @@
   window.__dhShim = true;
   const BASE = window.__DH_BASE || (window.parent && window.parent.__DH_BASE) || '';
   const isTop = window.top === window;
+  // who answers this page's messages: a খানা নিরীক্ষা frame → its page; a খানা নিরীক্ষা tab → the list page that opened it
+  const host = !isTop ? window.parent : (window.__dhAuditTab && window.opener && !window.opener.closed ? window.opener : null);
   const chrome = window.chrome = window.chrome || {};
 
   // ───────── storage: IndexedDB key → value ─────────
@@ -90,7 +92,7 @@
         try { auto = !!((await local.get('kn_settings')).kn_settings || {}).autoOpen; } catch (e) { /* ignore */ }
         if (msg.batch) { D.ensureAudit(); return {ok: true}; }
         D.ensureAudit();
-        if (msg.force || msg.fromCheck || auto) D.showAudit(msg.id);
+        if (msg.force || msg.fromCheck || auto) D.openAudit(msg.id);
         return {ok: true};
       }
       case 'knReloadAudit': D.reloadAudit(); return {ok: true};
@@ -113,12 +115,12 @@
   window.addEventListener('message', async e => {
     const d = e.data;
     if (!d || e.origin !== location.origin) return;
-    if (isTop && d.dhRt) { const r = await handle(d.dhRt.msg); e.source.postMessage({dhRtReply: {id: d.dhRt.id, r}}, location.origin); }
-    if (!isTop && d.dhRtReply && waiting.has(d.dhRtReply.id)) { waiting.get(d.dhRtReply.id)(d.dhRtReply.r); waiting.delete(d.dhRtReply.id); }
+    if (!host && d.dhRt) { const r = await handle(d.dhRt.msg); e.source.postMessage({dhRtReply: {id: d.dhRt.id, r}}, location.origin); }
+    if (host && d.dhRtReply && waiting.has(d.dhRtReply.id)) { waiting.get(d.dhRtReply.id)(d.dhRtReply.r); waiting.delete(d.dhRtReply.id); }
   });
   // ───────── one-time move from extension versions before 5.27 (their results lived in the extension's own store) ─────────
   // newest wins per application (by .at); anything this store already has and the old one lacks stays
-  if (isTop) {
+  if (isTop && !window.__dhAuditTab) {
     window.addEventListener('message', async e => {
       if (e.source !== window || !e.data || !e.data.dhMigrate) return;
       try {
@@ -146,7 +148,7 @@
     getURL: p => BASE + String(p).replace(/^\//, ''),
     getManifest: () => ({version: 'web ' + (window.__DH_VER || '')}),
     sendMessage(msg, f) {
-      const p = isTop ? handle(msg) : new Promise(res => { const id = ++rq; waiting.set(id, res); window.parent.postMessage({dhRt: {id, msg}}, location.origin); setTimeout(() => { if (waiting.has(id)) { waiting.delete(id); res(undefined); } }, 30000); });
+      const p = !host ? handle(msg) : new Promise(res => { const id = ++rq; waiting.set(id, res); host.postMessage({dhRt: {id, msg}}, location.origin); setTimeout(() => { if (waiting.has(id)) { waiting.delete(id); res(undefined); } }, 30000); });
       return cb(p, f);
     },
     onMessage: {addListener: fn => msgListeners.push(fn)},

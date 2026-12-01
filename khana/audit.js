@@ -27,7 +27,13 @@
     if (String(settings.allowedWards).replace(/\s/g, '') === '1,3,7') { settings.allowedWards = ''; store.set({kn_settings: settings}); }
     apps = d.kn_apps || {};
   }
-  const saveApps = () => store.set({kn_apps: apps});
+  // more than one খানা নিরীক্ষা page can be open (the reader in the background + the tab you look at): every save is
+  // stamped with this page's id, and a save from another page replaces what this page holds, so none undoes another
+  const ME = Math.random().toString(36).slice(2, 10);
+  let rev = 0;
+  const saveApps = () => store.set({kn_apps: apps, kn_apps_rev: ME + ':' + (++rev)});
+  // a page only for looking (the খানা নিরীক্ষা tab): the background reader does the checking
+  const VIEWER = !!window.__dhViewer;
 
   // ───────────── processing ─────────────
   const b64ToBytes = b64 => { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
@@ -581,9 +587,18 @@ ${P.length ? P.map((f, i) => `<tr><td>${toBn(i + 1)}</td><td><span class="sev s$
   }
 
   // opened from a list page as audit.html#<application id>
-  window.addEventListener('hashchange', () => { const w = decodeURIComponent(location.hash.slice(1)); if (w && apps[w]) { selected = w; fresh.delete(w); showTab('apps'); render(); } });
+  const pick = w => { if (w && apps[w]) { selected = w; fresh.delete(w); showTab('apps'); render(); } };
+  window.addEventListener('hashchange', () => pick(decodeURIComponent(location.hash.slice(1))));
+  // the list page asks this tab to show one application
+  window.addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.dhSelect) { pendingPick = e.data.dhSelect; pick(e.data.dhSelect); } });
+  let pendingPick = null;
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area !== 'local') return;
+    if (ch.kn_apps_rev && !String(ch.kn_apps_rev.newValue || '').startsWith(ME + ':')) {
+      store.get('kn_apps').then(d => { apps = d.kn_apps || {}; if (pendingPick && apps[pendingPick]) { selected = pendingPick; pendingPick = null; } renderSoon(); });
+    }
+    if (ch.kn_settings) settings = {...R.DEFAULTS, ...(ch.kn_settings.newValue || {})};
+    if (VIEWER) { if (ch.kn_notes) { notes = ch.kn_notes.newValue || {}; renderDetail(); } return; }
     if (ch.kn_inbox && (ch.kn_inbox.newValue || []).length) processInbox();
     const slots = Object.keys(ch).filter(k => k.startsWith('kn_in_') && ch[k].newValue);
     if (slots.length) { slots.forEach(k => pendingIn.add(k)); processInbox(); }
@@ -596,9 +611,11 @@ ${P.length ? P.map((f, i) => `<tr><td>${toBn(i + 1)}</td><td><span class="sev s$
     await load();
     fillSettings();
     const ids = Object.keys(apps).sort((a, b) => apps[b].at - apps[a].at);
-    const want = decodeURIComponent(location.hash.slice(1));
+    const want = decodeURIComponent(location.hash.slice(1)) || window.__DH_WANT || '';
+    if (want && !apps[want]) pendingPick = want;
     selected = (want && apps[want]) ? want : (ids[0] || null);
     render();
+    if (VIEWER) return;
     await scanSlots();                 // PDFs that arrived while this page was closed
     processInbox();
   })();
