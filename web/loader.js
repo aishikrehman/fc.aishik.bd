@@ -112,8 +112,26 @@
     if (!viaClick) { /* opened from a message: some browsers block it — the overlay above is the fallback */ }
   }
   async function reloadAudit() { if (!frame) return ensureAudit(); html = null; frame.srcdoc = await auditHtml(); }
+  // ───────── phones / tabs: the site's lists stay TABLES ─────────
+  // On a narrow screen the site turns each list into cards (no header, no columns), and then the helper's চেক column,
+  // filters and marks have nowhere to go. The table is kept a table (it scrolls sideways), so everything matches the PC.
+  function keepTables() {
+    const root = document.querySelector('#app') && document.querySelector('#app').__vue__;
+    if (!root) return;
+    const seen = new Set();
+    (function walk(v) {
+      if (!v || seen.has(v)) return;
+      seen.add(v);
+      if (v._props && 'mobileBreakpoint' in v._props && String(v._props.mobileBreakpoint) !== '0') {
+        try { v._props.mobileBreakpoint = 0; } catch (e) { /* ignore */ }
+      }
+      (v.$children || []).forEach(walk);
+    })(root);
+  }
+
   // ───────── bottom bar (touch screens and the FC Browser app) ─────────
-  // হোম (the application list), খানা নিরীক্ষা, প্রিন্ট, রিফ্রেশ, and text size — big targets, labelled for screen readers
+  // Only what is needed where it is needed: হোম, খানা নিরীক্ষা, প্রিন্ট (on a list page), and "আরও" for the rest.
+  // Icons are the site's own (Material Design Icons), labels are in Bangla and read out by screen readers.
   function appBar() {
     if (document.getElementById('dh-appbar')) return;
     const Z = 'dh_zoom';
@@ -124,32 +142,52 @@
       const vm = document.querySelector('#app') && document.querySelector('#app').__vue__;
       if (vm && vm.$router) vm.$router.push(path).catch(() => {}); else location.href = path;   // inside the site: no reload
     };
-    const items = [
-      ['home', '🏠', 'হোম', () => go('/online-application-family-card/applied')],
-      ['audit', '🧾', 'নিরীক্ষা', () => openAudit(null, true)],
-      ['print', '🖨', 'প্রিন্ট', () => { const p = document.getElementById('dh-print-rem'); if (p) p.click(); else toast('প্রিন্ট আবেদনের তালিকার পাতা থেকে'); }],
-      ['reload', '🔄', 'রিফ্রেশ', () => location.reload()],
-      ['small', 'অ−', 'ছোট লেখা', () => setZoom(zoom - 0.1)],
-      ['big', 'অ+', 'বড় লেখা', () => setZoom(zoom + 0.1)],
-      desktop ? ['mobile', '📱', 'মোবাইল', () => { try { localStorage.setItem('dh_desktop', '0'); } catch (e) { /* ignore */ } location.reload(); }]
-              : ['desktop', '🖥', 'ডেস্কটপ', () => { try { localStorage.setItem('dh_desktop', '1'); } catch (e) { /* ignore */ } location.reload(); }],
-    ];
+    const setDesktop = on => { try { localStorage.setItem('dh_desktop', on ? '1' : '0'); } catch (e) { /* ignore */ } location.reload(); };
+    const css = document.createElement('style');
+    css.textContent = `
+#dh-appbar{position:fixed;left:0;right:0;bottom:0;z-index:2147482000;display:flex;background:#14365f;padding:2px 4px calc(2px + env(safe-area-inset-bottom));box-shadow:0 -2px 12px rgba(0,0,0,.25)}
+#dh-appbar button,#dh-more button{flex:1;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:0;background:transparent;color:#fff;font:12px/1.2 system-ui,"Noto Sans Bengali",sans-serif;cursor:pointer;border-radius:10px}
+#dh-appbar button:active,#dh-more button:active{background:rgba(255,255,255,.14)}
+#dh-appbar .mdi,#dh-more .mdi{font-size:24px;line-height:24px}
+#dh-appbar button[hidden]{display:none}
+#dh-more{position:fixed;left:8px;right:8px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:2147482001;display:none;grid-template-columns:repeat(4,1fr);gap:4px;background:#1d4775;border-radius:14px;padding:6px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+#dh-more.open{display:grid}`;
+    document.head.appendChild(css);
+    const btn = (k, icon, label, fn) => {
+      const x = document.createElement('button');
+      x.type = 'button'; x.dataset.k = k; x.setAttribute('aria-label', label); x.title = label;
+      x.innerHTML = `<i class="mdi ${icon}" aria-hidden="true"></i><span>${label}</span>`;
+      x.onclick = fn;
+      return x;
+    };
+    const more = document.createElement('div');
+    more.id = 'dh-more';
+    more.setAttribute('role', 'menu');
+    more.append(
+      btn('reload', 'mdi-refresh', 'রিফ্রেশ', () => location.reload()),
+      btn('small', 'mdi-format-font-size-decrease', 'লেখা ছোট', () => setZoom(zoom - 0.1)),
+      btn('big', 'mdi-format-font-size-increase', 'লেখা বড়', () => setZoom(zoom + 0.1)),
+      desktop ? btn('mobile', 'mdi-cellphone', 'মোবাইল ভিউ', () => setDesktop(false)) : btn('desktop', 'mdi-monitor', 'ডেস্কটপ ভিউ', () => setDesktop(true)));
     const bar = document.createElement('nav');
     bar.id = 'dh-appbar';
     bar.setAttribute('aria-label', 'DSS Helper');
-    bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147482000;display:flex;justify-content:space-around;background:#14365f;padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -2px 12px rgba(0,0,0,.25);zoom:' + (desktop ? Math.max(1, 1280 / (screen.width || 1280)).toFixed(2) : 1);
-    items.forEach(([k, ic, label, fn]) => {
-      const x = document.createElement('button');
-      x.type = 'button'; x.dataset.k = k; x.setAttribute('aria-label', label); x.title = label;
-      x.innerHTML = '<span aria-hidden="true" style="font-size:20px;line-height:1">' + ic + '</span><span style="font-size:11px">' + label + '</span>';
-      x.style.cssText = 'flex:1;min-width:48px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:transparent;color:#fff;font-family:system-ui,sans-serif;cursor:pointer;border-radius:10px';
-      x.onclick = fn;
-      bar.appendChild(x);
-    });
-    document.body.appendChild(bar);
+    const print = btn('print', 'mdi-printer-outline', 'প্রিন্ট', () => { const p = document.getElementById('dh-print-rem'); if (p) p.click(); });
+    const moreBtn = btn('more', 'mdi-dots-horizontal', 'আরও', () => { const o = more.classList.toggle('open'); moreBtn.setAttribute('aria-expanded', o); });
+    moreBtn.setAttribute('aria-haspopup', 'menu');
+    bar.append(
+      btn('home', 'mdi-home-outline', 'হোম', () => go('/online-application-family-card/applied')),
+      btn('audit', 'mdi-clipboard-check-outline', 'নিরীক্ষা', () => openAudit(null, true)),
+      print, moreBtn);
+    if (desktop) bar.style.zoom = more.style.zoom = Math.max(1, 1280 / (screen.width || 1280)).toFixed(2);
+    document.addEventListener('click', e => { if (!more.contains(e.target) && !moreBtn.contains(e.target)) more.classList.remove('open'); }, true);
+    document.body.append(more, bar);
     document.body.style.paddingBottom = '64px';                // nothing hides behind the bar
+    // প্রিন্ট only where there is a list to print
+    const update = () => { print.hidden = !document.getElementById('dh-print-rem'); };
+    update();
+    new MutationObserver(() => { clearTimeout(update.t); update.t = setTimeout(update, 400); }).observe(document.body, {childList: true, subtree: true});
   }
-  window.__dhWeb = {ensureAudit, showAudit, openAudit, reloadAudit, toast};
+  window.__dhWeb = {ensureAudit, showAudit, openAudit, reloadAudit, toast, keepTables, appBar};
   // the extension's toolbar button
   window.addEventListener('message', e => { if (e.source === window && e.data && e.data.dhShowAudit) openAudit(); });
 
@@ -185,6 +223,11 @@
       b.onclick = () => openAudit(null, true);
       // phone / tab / FC Browser: a bottom bar with big buttons instead of the small floating one
       if (window.FCApp || matchMedia('(pointer: coarse)').matches) appBar(); else document.body.appendChild(b);
+      // phones / tabs: keep the site's lists as tables (also after moving to another list)
+      if (window.FCApp || matchMedia('(pointer: coarse)').matches || innerWidth < 700) {
+        keepTables();
+        new MutationObserver(() => { clearTimeout(keepTables.t); keepTables.t = setTimeout(keepTables, 250); }).observe(document.body, {childList: true, subtree: true});
+      }
       // the helper learns the list (and the login headers) from the table's next request: ask the table once more
       if (!auto || missed) setTimeout(() => { const s = [...document.querySelectorAll('button')].find(x => /অনুসন্ধান/.test(x.textContent)); if (s) s.click(); }, 600);
       if (!auto) toast('✔ DSS Helper চালু হয়েছে');
