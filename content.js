@@ -1105,7 +1105,8 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
     if (w) try { w.focus(); } catch (e) { /* ignore */ }
   }
   window.__dhEverifyQueue = everifyQueue;
-  const everifyUrl = i => 'https://everify.bdris.gov.bd/#dh=' + encodeURIComponent(i.nid + ',' + ymd(i.dob));
+  const everifyUrl = i => { const x = (typeof knIndex !== 'undefined' && knIndex[i.id]) || {};
+    return 'https://everify.bdris.gov.bd/#dhq=' + encodeURIComponent(JSON.stringify({items: [{brn: i.nid, dob: ymd(i.dob), name: x.name || i.name || '', father: x.father || '', mother: i.mother || '', rel: i.rel || ''}], i: 0, app: i.id || ''})); };
   const canEverify = i => i.idType === 'BRN' && i.nid.length === 17 && !isNaN(i.dob);
   function selectionBar(table, data) {
     selData = data;
@@ -3161,7 +3162,8 @@ draw();
         if (a.textContent !== t2) { a.textContent = t2; a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); a.title = 'everify-তে খুঁজতে জন্ম তারিখ লাগে'; }
         return;
       }
-      const href = everifyUrl({nid: id, dob});
+      const href = 'https://everify.bdris.gov.bd/#dhq=' + encodeURIComponent(JSON.stringify({items: [{brn: id, dob: ymd(dob), name: (x && x.name_bn) || '', en: (x && x.name_en) || '',
+        rel: norm(r.cells[2] ? r.cells[2].textContent : ''), father: (x && x.father_name_bn) || '', mother: (x && x.mother_name_bn) || ''}], i: 0, app: previewId() || ''}));
       if (a.getAttribute('href') !== href) {
         a.href = href; a.removeAttribute('aria-disabled');
         a.textContent = 'everify ↗';

@@ -221,7 +221,7 @@
     const brn = m.idNo && (R.isBrnType(m.idType) || (m.idNo.length === 17 && m.age != null && m.age < 18));
     if (!brn) return '';
     const dob = m.dob && m.dob.valid ? R.isoDob(m.dob) : '';
-    return `<a class="btn small ev" target="_blank" rel="noopener" href="https://everify.bdris.gov.bd/#dh=${encodeURIComponent(m.idNo + ',' + dob)}" title="everify-তে জন্ম নিবন্ধন যাচাই — নম্বর ও জন্ম তারিখ বসানো থাকবে, ক্যাপচা আপনি লিখবেন">✔ everify</a>`;
+    return `<a class="btn small ev" target="_blank" rel="noopener" href="https://everify.bdris.gov.bd/#dhq=${encodeURIComponent(JSON.stringify({items: [{brn: m.idNo, dob, name: m.nameBn, en: m.nameEn, rel: m.rel, father: m.fatherBn, mother: m.motherBn}], i: 0, app: selected || ''}))}" title="everify-তে জন্ম নিবন্ধন যাচাই — নম্বর ও জন্ম তারিখ বসানো থাকবে, ক্যাপচা আপনি লিখবেন">✔ everify</a>`;
   };
 
   // ───────────── list ─────────────

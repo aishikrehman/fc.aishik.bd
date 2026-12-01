@@ -62,21 +62,38 @@
     father: /father'?s?\s*name|পিতার\s*নাম/i,
     mother: /mother'?s?\s*name|মাতার\s*নাম/i,
   };
+  // the result table: a label's value is either beside it (same row) or — when a row holds only labels — in the same
+  // column of the row below (colspans counted). Bangla and English cells both kept.
   function readResult() {
     const out = {name: [], dob: [], father: [], mother: []};
-    const rows = [...document.querySelectorAll('tr')];
-    rows.forEach((tr, k) => {
-      const cells = [...tr.children].map(c => c.textContent.replace(/\s+/g, ' ').trim());
-      cells.forEach((t, ci) => {
+    const isLabel = t => Object.values(FIELDS).some(r => r.test(t)) || /registration|নিবন্ধন|office|sex|লিঙ্গ|nationality|জাতীয়তা|place|স্থান|address|ঠিকানা|issuance|order/i.test(t);
+    const grid = [...document.querySelectorAll('tr')].map(tr => {
+      const cells = []; let col = 0;
+      [...tr.children].forEach(c => { const span = +c.colSpan || 1; cells.push({t: c.textContent.replace(/\s+/g, ' ').trim(), col, span}); col += span; });
+      return cells;
+    });
+    const atCol = (row, col) => row && row.filter(c => c.col <= col && col < c.col + c.span);
+    grid.forEach((cells, k) => {
+      const labelRow = cells.filter(c => c.t && isLabel(c.t)).length >= 2 && cells.every(c => !c.t || isLabel(c.t) || c.t.length < 3);
+      cells.forEach((c, ci) => {
         Object.entries(FIELDS).forEach(([f, re]) => {
-          if (!re.test(t) || t.length > 60) return;
-          let vals = cells.slice(ci + 1).filter(v => v && !Object.values(FIELDS).some(r => r.test(v)));
-          if (!vals.length && rows[k + 1]) vals = [...rows[k + 1].children].map(c => c.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+          if (!c.t || !re.test(c.t) || c.t.length > 60) return;
+          let vals = [];
+          if (labelRow) {
+            // the row(s) below, same columns (two rows when Bangla and English are on separate lines)
+            for (let d = 1; d <= 2 && grid[k + d]; d++) {
+              const below = grid[k + d];
+              if (below.filter(x => x.t && isLabel(x.t)).length >= 2) break;
+              (atCol(below, c.col) || []).forEach(x => { if (x.t && !isLabel(x.t)) vals.push(x.t); });
+            }
+          } else {
+            vals = cells.slice(ci + 1).map(x => x.t).filter(v => v && !isLabel(v));
+            if (!vals.length && grid[k + 1]) vals = (atCol(grid[k + 1], c.col) || grid[k + 1]).map(x => x.t).filter(v => v && !isLabel(v));
+          }
           vals.forEach(v => { if (!out[f].includes(v)) out[f].push(v); });
         });
       });
     });
-    // label: value pairs written as text (some layouts use divs)
     if (!out.name.length) {
       document.body.innerText.split('\n').forEach(line => {
         const m = line.match(/^\s*([^:：]{3,40})[:：]\s*(.+)$/);
@@ -86,7 +103,8 @@
     }
     return out.name.length || out.father.length || out.mother.length ? out : null;
   }
-  const dobOf = vals => { for (const v of vals) { const d = en(v).match(/(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/); if (d) return d[1] ? `${d[1]}-${d[2].padStart(2, '0')}-${d[3].padStart(2, '0')}` : `${d[6]}-${d[5].padStart(2, '0')}-${d[4].padStart(2, '0')}`; } return ''; };
+  const MON = {jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12};
+  const dobOf = vals => { for (const v of vals) { const w = en(v).match(/(d{1,2})(?:st|nd|rd|th)?s+([A-Za-z]{3})[a-z]*,?s+(d{4})/); if (w && MON[w[2].toLowerCase()]) return w[3] + '-' + String(MON[w[2].toLowerCase()]).padStart(2, '0') + '-' + w[1].padStart(2, '0'); const d = en(v).match(/(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/); if (d) return d[1] ? `${d[1]}-${d[2].padStart(2, '0')}-${d[3].padStart(2, '0')}` : `${d[6]}-${d[5].padStart(2, '0')}-${d[4].padStart(2, '0')}`; } return ''; };
 
   // ── the panel ──
   const panel = document.createElement('div');
