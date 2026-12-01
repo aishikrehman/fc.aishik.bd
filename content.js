@@ -3236,6 +3236,12 @@ draw();
       if (!ax || typeof ax.get !== 'function') return reply({error: 'noaxios'});
       let row = null;
       try {
+        // (an older খানা নিরীক্ষা page sends only the site's own id: its application ID is read from the application first)
+        if (!m.appId && m.pid) {
+          const one = await ax.get('family-card/applications/applied/' + encodeURIComponent(m.pid), {params: {lang: 'bn'}});
+          const findKey = (o, k, d = 0) => { if (!o || typeof o !== 'object' || d > 4) return undefined; if (k in o && typeof o[k] !== 'object') return o[k]; for (const v of Object.values(o)) { const f = findKey(v, k, d + 1); if (f !== undefined) return f; } return undefined; };
+          m.appId = findKey(one && one.data, 'application_id');
+        }
         const g = await ax.get('family-card/applications/applied', {params: {page: 1, per_page: 20, search: m.appId || m.pid, lang: 'bn'}});
         const listOf = o => Array.isArray(o) ? o : (o && typeof o === 'object' ? Object.values(o).map(listOf).find(Boolean) : null);
         const items = listOf(g && g.data) || [];
