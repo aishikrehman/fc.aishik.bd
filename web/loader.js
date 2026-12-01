@@ -81,6 +81,41 @@
     if (!viaClick) { /* opened from a message: some browsers block it — the overlay above is the fallback */ }
   }
   async function reloadAudit() { if (!frame) return ensureAudit(); html = null; frame.srcdoc = await auditHtml(); }
+  // ───────── bottom bar (touch screens and the FC Browser app) ─────────
+  // হোম (the application list), খানা নিরীক্ষা, প্রিন্ট, রিফ্রেশ, and text size — big targets, labelled for screen readers
+  function appBar() {
+    if (document.getElementById('dh-appbar')) return;
+    const Z = 'dh_zoom';
+    let zoom = +(localStorage.getItem(Z) || 1);
+    const setZoom = v => { zoom = Math.min(1.6, Math.max(0.8, Math.round(v * 10) / 10)); document.body.style.zoom = zoom; try { localStorage.setItem(Z, zoom); } catch (e) { /* ignore */ } };
+    if (zoom !== 1) setZoom(zoom);
+    const go = path => {
+      const vm = document.querySelector('#app') && document.querySelector('#app').__vue__;
+      if (vm && vm.$router) vm.$router.push(path).catch(() => {}); else location.href = path;   // inside the site: no reload
+    };
+    const items = [
+      ['home', '🏠', 'হোম', () => go('/online-application-family-card/applied')],
+      ['audit', '🧾', 'নিরীক্ষা', () => openAudit(null, true)],
+      ['print', '🖨', 'প্রিন্ট', () => { const p = document.getElementById('dh-print-rem'); if (p) p.click(); else toast('প্রিন্ট আবেদনের তালিকার পাতা থেকে'); }],
+      ['reload', '🔄', 'রিফ্রেশ', () => location.reload()],
+      ['small', 'অ−', 'ছোট লেখা', () => setZoom(zoom - 0.1)],
+      ['big', 'অ+', 'বড় লেখা', () => setZoom(zoom + 0.1)],
+    ];
+    const bar = document.createElement('nav');
+    bar.id = 'dh-appbar';
+    bar.setAttribute('aria-label', 'DSS Helper');
+    bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147482000;display:flex;justify-content:space-around;background:#14365f;padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -2px 12px rgba(0,0,0,.25);zoom:1';
+    items.forEach(([k, ic, label, fn]) => {
+      const x = document.createElement('button');
+      x.type = 'button'; x.dataset.k = k; x.setAttribute('aria-label', label); x.title = label;
+      x.innerHTML = '<span aria-hidden="true" style="font-size:20px;line-height:1">' + ic + '</span><span style="font-size:11px">' + label + '</span>';
+      x.style.cssText = 'flex:1;min-width:48px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:transparent;color:#fff;font-family:system-ui,sans-serif;cursor:pointer;border-radius:10px';
+      x.onclick = fn;
+      bar.appendChild(x);
+    });
+    document.body.appendChild(bar);
+    document.body.style.paddingBottom = '64px';                // nothing hides behind the bar
+  }
   window.__dhWeb = {ensureAudit, showAudit, openAudit, reloadAudit, toast};
   // the extension's toolbar button
   window.addEventListener('message', e => { if (e.source === window && e.data && e.data.dhShowAudit) openAudit(); });
@@ -115,7 +150,8 @@
       b.type = 'button'; b.textContent = '🧾 খানা নিরীক্ষা';
       b.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147482000;padding:8px 14px;border:0;border-radius:20px;background:#14365f;color:#fff;font:14px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer';
       b.onclick = () => openAudit(null, true);
-      document.body.appendChild(b);
+      // phone / tab / FC Browser: a bottom bar with big buttons instead of the small floating one
+      if (window.FCApp || matchMedia('(pointer: coarse)').matches) appBar(); else document.body.appendChild(b);
       // the helper learns the list (and the login headers) from the table's next request: ask the table once more
       if (!auto || missed) setTimeout(() => { const s = [...document.querySelectorAll('button')].find(x => /অনুসন্ধান/.test(x.textContent)); if (s) s.click(); }, 600);
       if (!auto) toast('✔ DSS Helper চালু হয়েছে');

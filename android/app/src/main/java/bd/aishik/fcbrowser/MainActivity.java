@@ -28,7 +28,7 @@ import java.util.Collections;
  * and update by themselves. The login stays inside this app; nothing else is collected or sent.
  */
 public class MainActivity extends Activity {
-    static final String HOME = "https://fc.bhata.gov.bd/";
+    static final String HOME = "https://fc.bhata.gov.bd/family-card/login";   // the Family Card portal (logged in: the site moves on by itself)
     static final String SITE = "fc.bhata.gov.bd";
     static final String EVERIFY = "everify.bdris.gov.bd";
     // e-verify (birth registration check) opens inside the app; the helper fills in the number and date (captcha stays yours)
