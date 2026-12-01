@@ -543,7 +543,8 @@ tr.dh-isedit td:first-child{box-shadow:inset 4px 0 0 #6366f1}
 .dh-kn.done{background:#eef2f7;color:#334155;border:1px solid #cbd5e1;cursor:default}
 .dh-lock-b{border:0;background:transparent;cursor:pointer;font-size:14px;padding:2px 3px;opacity:.45}
 .dh-lock-b:hover,.dh-lock-b.on{opacity:1}
-tr:has(.dh-kn.done) td{opacity:.78}
+tr:has(.dh-kn.done) td:not(.dh-kncol):not(.dh-idcell){opacity:.78}
+tr:has(.dh-kn.done) td.dh-kncol>*,tr:has(.dh-kn.done) td.dh-idcell>*{opacity:.78}   /* sticky cells stay solid: nothing shows through */
 
 /* যাচাইয়ের কারণ (নিবন্ধন / ফোন) */
 td.dh-regcol,td.dh-phcol{min-width:120px;max-width:200px}
@@ -585,16 +586,26 @@ tr.dh-isrej td.dh-idcell,tr.dh-isrej td.dh-kncol{background:#fdf0f0}tr.dh-isedit
 .dh-tags .dh-tag{display:block;margin:0;white-space:normal;max-width:100%;line-height:1.4}
 
 /* 👪 member search: its own results box (left side; the check messages use the right) */
-#dh-mem-box{position:fixed;left:16px;top:80px;z-index:2147482000;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 110px);display:flex;flex-direction:column;
-  background:#fff;border:1px solid #d6dbe3;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.18);font-size:14px;color:#1f2937}
-#dh-mem-box header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #e5e8ee}
+#dh-mem-box{margin:0 0 10px;max-height:46vh;display:flex;flex-direction:column;background:#fff;border:1px solid #c7d2e0;border-left:4px solid #1f63c6;
+  border-radius:10px;font:14px/1.55 Arial,"DH Purno","Nirmala UI",sans-serif;color:#1f2937}
+#dh-mem-box header{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid #e5e8ee;background:#f4f7fb;border-radius:10px 10px 0 0}
 #dh-mem-box header .x{border:0;background:none;font-size:16px;cursor:pointer;color:#6b7280}
 #dh-mem-box .body{padding:10px 14px;overflow:auto}
 #dh-mem-box .body p{margin:0 0 8px}
-#dh-mem-box ol{margin:0;padding-left:22px}
+#dh-mem-box ol{margin:0;padding-left:22px;columns:2 420px;column-gap:28px}
+#dh-mem-box li{break-inside:avoid}
 #dh-mem-box li{padding:5px 0;border-bottom:1px solid #f1f3f6}
 #dh-mem-box button.id{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:6px;padding:1px 8px;cursor:pointer;font-weight:600;font-size:13px}
 #dh-mem-box .dh-mem-hit{margin:2px 0 0 4px}
 #dh-mem-box .dh-mem-prog{color:#475569}
-@media (max-width:700px){#dh-mem-box{left:8px;right:8px;width:auto;top:auto;bottom:70px;max-height:60vh}}
-#dh-stats .dh-namef button.dh-chip2{white-space:nowrap}
+/* the search: one joined control — [box][👪 সদস্য][👤 আবেদনকারী] */
+#dh-stats .dh-namef{gap:0;border:1px solid #c7d2e0;border-radius:9px;background:#fff;overflow:hidden}
+#dh-stats .dh-namef input{border:0;border-radius:0;height:32px;width:220px}
+#dh-stats .dh-namef input:focus{outline:0;background:#f8fbff}
+#dh-stats .dh-namef button.dh-chip2{height:32px;border-radius:0;border-left:1px solid #dbe3ee;background:#f4f7fb;color:#1f3b63;padding:0 12px}
+#dh-stats .dh-namef button.dh-chip2:hover{background:#e3edfb}
+#dh-stats .dh-namef button[data-w=member]{background:#1f63c6;color:#fff;border-left:0}
+#dh-stats .dh-namef button[data-w=member]:hover{background:#1a56ad}
+#dh-stats{flex-wrap:wrap;align-items:center;row-gap:6px}
+#dh-mem-box .dh-chip2{border:1px solid #c7d2e0;background:#f4f7fb;color:#1f3b63;padding:3px 10px;margin-left:6px}
+#dh-mem-box .dh-chip2:hover{background:#e3edfb}

@@ -661,7 +661,8 @@
       b = document.createElement('section'); b.id = 'dh-mem-box'; b.setAttribute('role', 'dialog');
       b.innerHTML = '<header><b class="t"></b><button type="button" class="x" aria-label="বন্ধ">✕</button></header><div class="body"></div>';
       b.querySelector('.x').onclick = () => { b.remove(); memRun && (memRun.stop = true); };
-      document.body.appendChild(b);
+      const P = document.getElementById('dh-panel');       // in the page, right under the toolbar
+      if (P) P.after(b); else document.body.appendChild(b);
     }
     b.querySelector('.t').textContent = title; b.setAttribute('aria-label', title);
     return b.querySelector('.body');
