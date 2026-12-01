@@ -3237,27 +3237,33 @@ draw();
       let row = null;
       try {
         // (an older খানা নিরীক্ষা page sends only the site's own id: its application ID is read from the application first)
-        if (!m.appId && m.pid) {
-          const one = await ax.get('family-card/applications/applied/' + encodeURIComponent(m.pid), {params: {lang: 'bn'}});
-          const findKey = (o, k, d = 0) => { if (!o || typeof o !== 'object' || d > 4) return undefined; if (k in o && typeof o[k] !== 'object') return o[k]; for (const v of Object.values(o)) { const f = findKey(v, k, d + 1); if (f !== undefined) return f; } return undefined; };
-          m.appId = findKey(one && one.data, 'application_id');
+        // the site keeps two lists, each with its own যাচাই address: জমাকৃত (applied) and জমাকৃত স্থানান্তরিত (migrated)
+        const LISTS = ['applied', 'migrated'];
+        const findKey = (o, k, d = 0) => { if (!o || typeof o !== 'object' || d > 4) return undefined; if (k in o && typeof o[k] !== 'object') return o[k]; for (const v of Object.values(o)) { const f = findKey(v, k, d + 1); if (f !== undefined) return f; } return undefined; };
+        // (an older খানা নিরীক্ষা page sends only the site's own id: its application ID is read from the application first)
+        for (const L of LISTS) {
+          if (m.appId || !m.pid) break;
+          try { const one = await ax.get('family-card/applications/' + L + '/' + encodeURIComponent(m.pid), {params: {lang: 'bn'}}); m.appId = findKey(one && one.data, 'application_id'); } catch (e) { /* the other list */ }
         }
-        const g = await ax.get('family-card/applications/applied', {params: {page: 1, per_page: 20, search: m.appId || m.pid, lang: 'bn'}});
         const listOf = o => Array.isArray(o) ? o : (o && typeof o === 'object' ? Object.values(o).map(listOf).find(Boolean) : null);
-        const items = listOf(g && g.data) || [];
-        row = items.find(x => x && m.pid && String(x.id) === String(m.pid)) || items.find(x => x && String(x.application_id) === String(m.appId));
+        for (const L of LISTS) {
+          const g = await ax.get('family-card/applications/' + L, {params: {page: 1, per_page: 20, search: m.appId || m.pid, lang: 'bn'}});
+          const items = listOf(g && g.data) || [];
+          row = items.find(x => x && m.pid && String(x.id) === String(m.pid)) || items.find(x => x && String(x.application_id) === String(m.appId));
+          if (row) { m.list = L; break; }
+        }
       } catch (err) { const rsp = err && err.response; return reply({error: rsp ? 'HTTP ' + rsp.status : String(err && err.message || err), msg: (rsp && rsp.data && rsp.data.message) || ''}); }
       if (!row) return reply({error: 'notinlist'});
       m.pid = row.id;                                                 // the site's own id for this application
       const rc0 = +(row.reject_count || 0);
-      const now = {verified: row.verified == null ? null : +row.verified, rejectCount: rc0, rejectBlocked: siteBlocksReject(rc0), pid: row.id};
+      const now = {verified: row.verified == null ? null : +row.verified, rejectCount: rc0, rejectBlocked: siteBlocksReject(rc0), pid: row.id, list: m.list};
       if (m.readOnly) return reply({ok: true, now});
       if (m.verified === 0 && now.rejectBlocked) return reply({error: 'reject_used', now});
       // sent with the site's OWN request object ($axios — its base address, login and every header its interceptors add,
       // e.g. "role"), exactly as its যাচাই window sends it
       const comment = String(m.comment || '').trim();
       try {
-        const res = await ax.patch('family-card/applications/applied/' + encodeURIComponent(m.pid) + '/verify', {verified: m.verified, comment});
+        const res = await ax.patch('family-card/applications/' + m.list + '/' + encodeURIComponent(m.pid) + '/verify', {verified: m.verified, comment});
         const rc = now.rejectCount + (m.verified === 0 ? 1 : 0);
         setTimeout(() => { const s = siteSearchButton(); if (s) s.click(); }, 300);
         reply({ok: true, msg: (res && res.data && res.data.message) || '', now: {verified: m.verified, rejectCount: rc, rejectBlocked: siteBlocksReject(rc), pid: m.pid}});

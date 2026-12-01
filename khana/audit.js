@@ -574,7 +574,7 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
     // two parts: the site's decision (status · comment · buttons), then the helper's own marks
     return `<div class="decide" id="decide">
       <div class="dc-head"><h3>সাইটে যাচাই</h3>
-        <span class="dc-st ${stCls}" id="dc-st">${stateText(s)}${s && s.rejectCount ? ` · প্রত্যাখ্যান ${toBn(s.rejectCount)} বার` : ''}</span></div>
+        <span class="dc-st ${stCls}" id="dc-st">${stateText(s)}${s && s.list === 'migrated' ? ' · স্থানান্তরিত' : ''}${s && s.rejectCount ? ` · প্রত্যাখ্যান ${toBn(s.rejectCount)} বার` : ''}</span></div>
       <div class="dc-cmt-wrap">
         <textarea id="dc-cmt" rows="3" placeholder="মন্তব্য — সাইটে যাবে (প্রত্যাখ্যানে অবশ্যই লাগবে)"></textarea>
         <button class="dc-link" id="dc-fill" type="button">অসঙ্গতিগুলো মন্তব্যে বসান</button>
@@ -605,7 +605,7 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
     : r.error === 'reject_used' ? 'সাইটের নিয়মে এই আবেদন আগে একবার প্রত্যাখ্যাত — আবার প্রত্যাখ্যান করা যায় না।'
     : r.error === 'comment' ? 'প্রত্যাখ্যানের জন্য মন্তব্য লিখুন।'
     : r.error === 'noaxios' ? 'যে fc.bhata পাতা থেকে খোলা হয়েছে সেটি পুরো লোড হয়নি — তালিকার পাতাটি রিফ্রেশ করে আবার চেষ্টা করুন।'
-    : r.error === 'notinlist' ? 'সাইটের জমাকৃত তালিকায় এই আবেদন খুঁজে পাওয়া যায়নি (আইডি দিয়ে খোঁজা হয়েছে)।'
+    : r.error === 'notinlist' ? 'সাইটের জমাকৃত বা জমাকৃত স্থানান্তরিত তালিকায় এই আবেদন খুঁজে পাওয়া যায়নি (আইডি দিয়ে খোঁজা হয়েছে) — হয়তো এটি আপনার তত্ত্বাবধানে নেই।'
     : /HTTP 40[13]/.test(r.error || '') ? 'সাইট অনুমতি দেয়নি (লগইন শেষ হয়ে থাকতে পারে) — তালিকার পাতা রিফ্রেশ করে আবার চেষ্টা করুন।'
     : 'সাইটে সংরক্ষণ হয়নি: ' + (r.msg || r.error || 'অজানা কারণ');
   async function refreshSite(a) {
