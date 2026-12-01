@@ -349,7 +349,7 @@
         </div>
       </div>
       <div class="card"><div class="card-h"><h2>পারিবারিক গাছ <span class="pill">${toBn(a.members.length)} জন</span></h2>
-          ${evUrls(a).length ? `<button class="btn primary small" id="act-ev" type="button" title="প্রত্যেক জন্ম নিবন্ধন everify-তে আলাদা ট্যাবে — নম্বর ও জন্ম তারিখ বসানো থাকবে, ক্যাপচা আপনি দেবেন">🔎 সব জন্ম নিবন্ধন যাচাই (${toBn(evUrls(a).length)})</button>` : ''}</div>
+          ${evUrls(a).length ? `<button class="btn primary small" id="act-ev" type="button" title="সব জন্ম নিবন্ধন everify-তে একই ট্যাবে পরপর — নম্বর ও জন্ম তারিখ বসানো থাকবে, ক্যাপচা আপনি দেবেন; ফল এলে নাম, জন্ম তারিখ, পিতা-মাতার নাম মিলিয়ে দেখাবে">🔎 সব জন্ম নিবন্ধন যাচাই (${toBn(evUrls(a).length)})</button>` : ''}</div>
         ${treeHtml(a.members) || '<p class="muted">—</p>'}
       </div>
       <div class="card"><h2>অসঙ্গতি ও করণীয়</h2>
@@ -375,7 +375,14 @@
       ${a.warnings.length ? `<p class="muted small">পড়ার সময় নোট: ${a.warnings.map(esc).join(' · ')}</p>` : ''}`;
     $('#act-verify').onclick = () => sendVerify(selected);
     $('#act-copy').onclick = () => { navigator.clipboard.writeText(commentText(selected)).then(() => status('মন্তব্য কপি হয়েছে।')); };
-    if ($('#act-ev')) $('#act-ev').onclick = () => chrome.runtime.sendMessage({type: 'openTabs', urls: evUrls(a)});
+    // every birth registration in ONE everify tab, one after another; each result compared with the FC data
+    // (name, date of birth, father's and mother's names)
+    if ($('#act-ev')) $('#act-ev').onclick = () => {
+      const items = a.members.filter(m => m.rel !== 'নিজ' && isBrnMember(m)).map(m => ({brn: m.idNo, dob: m.dob && m.dob.valid ? R.isoDob(m.dob) : '',
+        name: m.nameBn, en: m.nameEn, rel: m.rel, father: m.fatherBn, mother: m.motherBn}));
+      const w = window.open('https://everify.bdris.gov.bd/#dhq=' + encodeURIComponent(JSON.stringify({items, i: 0, app: a.id, at: Date.now()})), 'dh-everify');
+      if (w) try { w.focus(); } catch (e) { /* ignore */ }
+    };
     $('#act-form').onclick = () => openFieldForm(selected);
     $('#act-print').onclick = () => window.print();
     $('#act-del').onclick = () => { if (!confirm(`আবেদন ${toBn(selected)} এই তালিকা থেকে মুছবেন?`)) return; delete apps[selected]; selected = null; saveApps(); render(); };

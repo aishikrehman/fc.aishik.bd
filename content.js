@@ -1079,6 +1079,15 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
   // everify (birth registration): opens the official site with the number and date of birth filled in;
   // the captcha and the Search button are left to you. The "#" part is never sent to the server.
   const ymd = t => { const d = new Date(t); return isNaN(d) ? '' : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  // several birth registrations: ONE everify tab, one after another (everify.js reads the queue from the "#" part,
+  // which never goes to the server); after each Search the result is compared with these family-card names
+  function everifyQueue(items, app) {
+    if (!items.length) return;
+    const url = 'https://everify.bdris.gov.bd/#dhq=' + encodeURIComponent(JSON.stringify({items, i: 0, app, at: Date.now()}));
+    const w = window.open(url, 'dh-everify');
+    if (w) try { w.focus(); } catch (e) { /* ignore */ }
+  }
+  window.__dhEverifyQueue = everifyQueue;
   const everifyUrl = i => 'https://everify.bdris.gov.bd/#dh=' + encodeURIComponent(i.nid + ',' + ymd(i.dob));
   const canEverify = i => i.idType === 'BRN' && i.nid.length === 17 && !isNaN(i.dob);
   function selectionBar(table, data) {
@@ -1176,10 +1185,9 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
     if (a === 'csv') return exportCsv(picked);
     if (a === 'everify') {
       const list = picked.filter(d => canEverify(d.i));
-      if (list.length > 10 && !confirm(`${toBn(list.length)}টি ট্যাব খুলবে। চালিয়ে যাবেন?`)) return;
-      // Chrome lets a page open only one tab per click, so the extension opens them (bg.js)
-      try { chrome.runtime.sendMessage({type: 'openTabs', urls: list.map(d => everifyUrl(d.i))}); }
-      catch (e) { list.forEach(d => window.open(everifyUrl(d.i), '_blank', 'noopener')); }
+      // one everify tab, one person after another; each result is compared with the family-card data
+      const items = list.map(d => { const x = knIndex[d.i.id] || {}; return {brn: d.i.nid, dob: ymd(d.i.dob), name: x.name || d.i.name || '', father: x.father || '', rel: 'আবেদনকারী'}; });
+      everifyQueue(items, '');
     }
   }
 
@@ -3073,7 +3081,8 @@ draw();
         a.title = 'everify-তে যাচাই — নম্বর ও জন্ম তারিখ (' + toBn(ymd(dob)) + ') বসানো থাকবে, ক্যাপচা আপনি দেবেন';
       }
       ready.push(href);
-      queue.push({brn: id, dob: ymd(dob), name: norm(r.cells[0] ? r.cells[0].textContent : ''), en: norm(r.cells[1] ? r.cells[1].textContent : ''), rel: norm(r.cells[2] ? r.cells[2].textContent : '')});
+      queue.push({brn: id, dob: ymd(dob), name: (x && x.name_bn) || norm(r.cells[0] ? r.cells[0].textContent : ''), en: (x && x.name_en) || norm(r.cells[1] ? r.cells[1].textContent : ''),
+        rel: norm(r.cells[2] ? r.cells[2].textContent : ''), father: (x && x.father_name_bn) || '', mother: (x && x.mother_name_bn) || ''});
     });
     // one button for every member at once, next to the section title
     const card = t.closest('.detail-card'), title = card && card.querySelector('.detail-card-title');
@@ -3086,11 +3095,8 @@ draw();
       all.addEventListener('click', e => {
         e.stopPropagation();
         // one popup window; members come one after another there, only the captcha is typed
-        const items = JSON.parse(all.dataset.queue || '[]');
-        // The queue travels in the address's '#' part (never sent to the server); the Aishik IT Center
-        // extension on everify reads it, keeps it, and removes it from the address.
-        const q = {items, i: 0, at: Date.now(), app: previewId() || ''};
-        window.open('https://everify.bdris.gov.bd/#aitcq=' + encodeURIComponent(JSON.stringify(q)), 'aitc-everify', 'popup,width=980,height=860,left=60,top=40');
+        // one everify tab: members one after another, only the captcha is typed; results compared with FC data
+        everifyQueue(JSON.parse(all.dataset.queue || '[]'), previewId() || '');
       });
       title.appendChild(all);
     }
