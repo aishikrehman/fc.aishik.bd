@@ -1,4 +1,6 @@
 (() => {
+  // which copy runs here: the Chrome extension or the fc.aishik.bd bookmark (the bookmark stays out if the extension is on)
+  try { document.documentElement.dataset.dhHelper = (window.chrome && chrome.runtime && chrome.runtime.id === 'fc-aishik-web') ? 'web' : 'ext'; } catch (e) { /* ignore */ }
   // ───────────── settings (saved in this browser) ─────────────
   const KEY = 'dssHelper.v1';
   const D = {q:'', ver:'all', idType:'all', col:'all', ageMin:'', ageMax:'', sortCol:'', sortDir:'asc', stale:'all', lastTab:'all', ret:'all', dp:'all', dpf:'', dpt:'',

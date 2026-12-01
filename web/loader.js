@@ -6,6 +6,7 @@
     alert('DSS Helper: আগে fc.bhata.gov.bd খুলে লগইন করুন, তারপর এই বুকমার্কটি চাপুন।');
     return;
   }
+  if (document.documentElement.dataset.dhHelper === 'ext') { alert('DSS Helper এক্সটেনশন এই ব্রাউজারে আগেই চালু আছে — বুকমার্ক লাগবে না।'); return; }
   if (window.__dhWeb) { window.__dhWeb.toast('DSS Helper আগেই চালু আছে।'); return; }
   const me = document.currentScript && document.currentScript.src;
   const BASE = window.__DH_BASE = (me ? me.replace(/web\/loader\.js.*$/, '') : 'https://fc.aishik.bd/');
