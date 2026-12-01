@@ -30,6 +30,10 @@ import java.util.Collections;
 public class MainActivity extends Activity {
     static final String HOME = "https://fc.bhata.gov.bd/";
     static final String SITE = "fc.bhata.gov.bd";
+    static final String EVERIFY = "everify.bdris.gov.bd";
+    // e-verify (birth registration check) opens inside the app; the helper fills in the number and date (captcha stays yours)
+    static final String INJECT_EV =
+        "(function(){var s=document.createElement('script');s.src='https://fc.aishik.bd/everify.js';(document.head||document.documentElement).appendChild(s);})();";
     static final String INJECT =
         "(function(){if(window.__dhInj)return;window.__dhInj=1;window.__DH_AUTO=true;window.__DH_APP=true;" +
         "var s=document.createElement('script');s.dataset.auto='1';" +
@@ -63,6 +67,7 @@ public class MainActivity extends Activity {
         // the helper starts at the very beginning of every fc.bhata.gov.bd page (like the extension)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(web, INJECT, Collections.singleton("https://" + SITE));
+            WebViewCompat.addDocumentStartJavaScript(web, INJECT_EV, Collections.singleton("https://" + EVERIFY));
             docStart = true;
         }
         web.addJavascriptInterface(new Bridge(), "FCApp");
@@ -75,6 +80,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageStarted(WebView v, String url, Bitmap icon) {
                 if (!docStart && url != null && url.contains(SITE)) v.evaluateJavascript(INJECT, null);
+                if (!docStart && url != null && url.contains(EVERIFY)) v.evaluateJavascript(INJECT_EV, null);
             }
         });
         // new tabs (preview, everify): fc.bhata pages open here, everything else in the phone's browser
@@ -103,7 +109,7 @@ public class MainActivity extends Activity {
     /** true = opened outside (not an fc.bhata page) */
     boolean openOutside(Uri u) {
         String host = u.getHost();
-        if (host == null || host.endsWith(SITE) || "about".equals(u.getScheme()) || "blob".equals(u.getScheme())) return false;
+        if (host == null || host.endsWith(SITE) || host.equals(EVERIFY) || "about".equals(u.getScheme()) || "blob".equals(u.getScheme())) return false;
         try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { /* no browser */ }
         return true;
     }
