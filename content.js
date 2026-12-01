@@ -457,7 +457,7 @@
     if (e.data.dhListSeen && e.data.dhListSeen.path === location.pathname) listSeen = e.data.dhListSeen;
     if (e.data.dhListAll && editWait && e.data.dhListAll.key === editWait) {
       editWait = null; clearTimeout(editTimer);
-      finderMode === 'name' ? showNames(e.data.dhListAll, finderQ) : finderMode === 'date' ? showDates(e.data.dhListAll, finderQ) : finderMode === 'chk' ? showChk(e.data.dhListAll, finderQ) : finderMode === 'print' ? printFromAll(e.data.dhListAll, finderQ) : finderMode === 'checkall' ? checkAllFrom(e.data.dhListAll) : showEdited(e.data.dhListAll);
+      finderMode === 'name' ? showNames(e.data.dhListAll, finderQ) : finderMode === 'member' ? showMembers(e.data.dhListAll, finderQ) : finderMode === 'date' ? showDates(e.data.dhListAll, finderQ) : finderMode === 'chk' ? showChk(e.data.dhListAll, finderQ) : finderMode === 'print' ? printFromAll(e.data.dhListAll, finderQ) : finderMode === 'checkall' ? checkAllFrom(e.data.dhListAll) : showEdited(e.data.dhListAll);
     }
   });
   const verText = v => {
@@ -610,8 +610,8 @@
     const bar = document.getElementById('dh-shown');
     if (bar) { bar.remove(); if (chkMode !== 'all') { chkMode = 'all'; clearTimeout(timer); timer = setTimeout(apply, 100); } }
   });
-  // 👪 any household member, not only the applicant: their names (Bangla / English) and ID numbers come from the checks
-  // (kn_index), so applications not yet checked — or checked before member IDs were kept — are checked first
+  // 👪 any household member: their names (Bangla / English) and ID numbers come from the checks (kn_index), so applications
+  // not yet checked — or checked before member IDs were kept — are checked first
   const memberHit = (e, q) => {
     const nq = nameNorm(q), dq = digits(q).replace(/\D/g, ''), byId = /^\d{4,}$/.test(dq) && !/\D/.test(digits(q).replace(/[\s\-]/g, ''));
     return (e.members || []).filter(m => byId ? m.id && m.id.includes(dq) : [m.n, m.e].some(v => v && nameNorm(v).includes(nq)));
@@ -622,12 +622,13 @@
   let knMembers = null;
   const memOf = id => (knIndex[id] && memberIdsKept(knIndex[id]) ? knIndex[id].members : null) || (knMembers && knMembers[id]) || null;
   const deepKey = (o, k) => { if (!o || typeof o !== 'object') return null; if (k in o) return o[k]; for (const v of Object.values(o)) { const f = deepKey(v, k); if (f) return f; } return null; };
-  async function lockedMembers(F, K, ids, onEach) {
+  async function lockedMembers(F, K, ids, onEach, run) {
     const T = (pidTpl && pidTpl.path === location.pathname) ? pidTpl : await previewTemplate(F, K);
     if (T && !pidTpl) pidTpl = {...T, path: location.pathname};
     if (!T) return;
     const rel = r => !r ? '' : typeof r === 'object' ? (r.name_bn || r.name || r.name_en || '') : String(r);
     for (const id of ids) {
+      if (run && run.stop) return;
       const x = F.find(z => K.idOf(z, K.idKey) === id), pid = x && x[T.pidKey];
       if (pid == null) continue;
       const r = await fetchApp(String(pid));
@@ -640,65 +641,90 @@
       } catch (e) { /* not readable: skipped */ }
     }
   }
-  // live: matches show in the table as soon as each application is read/checked; the rest go on meanwhile
+  // 👤 আবেদনকারী: the applicant's name, from the list itself (no checks needed)
   async function showNames({items, error}, q) {
-    const title = `👤 "${q}" — আবেদনকারী বা যেকোনো সদস্য`;
-    const body = editBox(title);
+    const body = editBox(`👤 "${q}" — আবেদনকারীর নাম`);
     if (!items) { body.innerHTML = `<p>পুরো তালিকা আনা যায়নি${error ? ' (' + esc(error) + ')' : ''}।</p>`; return; }
+    const {list, nameKeys} = nameMatches(items, q);
+    if (!nameKeys.length) { body.innerHTML = '<p>সাইটের তথ্যে নামের ঘর পাওয়া যায়নি।</p>'; return; }
+    if (!list.length) { body.innerHTML = `<p>${toBn(items.length)}টি আবেদনের মধ্যে "${esc(q)}" নামে কোনো আবেদনকারী পাওয়া যায়নি। পরিবারের অন্য কেউ হলে "👪 সদস্য" চাপুন।</p>`; return; }
+    if (await showInTable(list, `👤 "${esc(q)}" নামে <b>${toBn(list.length)}টি</b> আবেদন — পুরো তালিকা (${toBn(items.length)}টি) থেকে`)) return;
+    body.innerHTML = `<p>${toBn(items.length)}টি আবেদনের মধ্যে <b>${toBn(list.length)}টি মিলেছে</b>। আইডি চাপলে সাইটের নিজের সার্চে সেটি বসিয়ে খোঁজা হবে।</p>
+      <ol>${list.slice(0, 300).map(x => `<li><button type="button" class="id" data-id="${esc(x.id)}">${toBn(x.id)}</button> ${esc(x.name)}${x.others ? ` <span class="dh-muted">/ ${esc(x.others)}</span>` : ''}${x.col ? ` <span class="dh-muted">· ${esc(x.col)}</span>` : ''}</li>`).join('')}</ol>`;
+    body.querySelectorAll('button.id').forEach(b => b.onclick = () => serverSearch(b.dataset.id));
+  }
+  // 👪 সদস্য: results in their own box (the site may reload its table while checks run), filled LIVE: each application
+  // is added the moment it is read/checked; "📋 টেবিলে দেখান" puts the matches into the site's table any time
+  function memBox(title) {
+    let b = document.getElementById('dh-mem-box');
+    if (!b) {
+      b = document.createElement('section'); b.id = 'dh-mem-box'; b.setAttribute('role', 'dialog');
+      b.innerHTML = '<header><b class="t"></b><button type="button" class="x" aria-label="বন্ধ">✕</button></header><div class="body"></div>';
+      b.querySelector('.x').onclick = () => { b.remove(); memRun && (memRun.stop = true); };
+      document.body.appendChild(b);
+    }
+    b.querySelector('.t').textContent = title; b.setAttribute('aria-label', title);
+    return b.querySelector('.body');
+  }
+  let memRun = null;
+  function findMember(q) {
+    q = String(q || '').trim();
+    if (q.length < 2) { memBox('👪 সদস্য খোঁজা').innerHTML = '<p>অন্তত ২টি অক্ষর লিখুন।</p>'; return; }
+    if (memRun) memRun.stop = true;
+    startFinder('member', q, `👪 "${q}" — সদস্য খোঁজা`);
+  }
+  async function showMembers({items, error}, q) {
+    document.getElementById('dh-edit-box')?.remove();
+    const title = `👪 "${q}" — পরিবারের সদস্য`;
+    const out = () => memBox(title);
+    if (!items) { out().innerHTML = `<p>পুরো তালিকা আনা যায়নি${error ? ' (' + esc(error) + ')' : ''}।</p>`; return; }
+    const run = memRun = {stop: false};
     const F = items.map(flatItem), K = fieldKeys(F);
+    if (!K.idKey) { out().innerHTML = '<p>সাইটের তথ্যে আবেদন আইডির ঘর পাওয়া যায়নি।</p>'; return; }
     if (!knMembers) knMembers = (await chrome.storage.local.get('kn_members')).kn_members || {};
-    const idAt = i => K.idKey ? K.idOf(F[i], K.idKey) : '';
-    const need = K.idKey ? F.map((x, i) => idAt(i)).filter(id => id && !memOf(id)) : [];
+    const idAt = i => K.idOf(F[i], K.idKey);
+    const need = F.map((x, i) => idAt(i)).filter(id => id && !memOf(id));
     const toCheck = new Set(need.filter(id => !knDone[id])), locked = need.filter(id => knDone[id]);
-    let shownKey = '', busy = false, again = false, done = false, last = [];
-    const draw = async () => {
-      if (busy) { again = true; return; }
-      if (shownKey && !document.getElementById("dh-shown")) return;   // you went back to the normal list: stop showing
-      busy = true;
-      try {
-        const {list: appl} = nameMatches(items, q);
-        const seen = new Set(appl.map(x => x.i)), mem = [];
-        F.forEach((x, i) => {
-          const id = idAt(i), ms = id && memOf(id);
-          if (!ms) return;
-          const hits = memberHit({members: ms}, q).filter(m => m.r !== 'নিজ' || !seen.has(i));
-          if (!hits.length) return;
-          mem.push({i, id, hits});
-          if (!seen.has(i)) { seen.add(i); appl.push({i, id, name: (knIndex[id] || {}).name || '', others: '', col: ''}); }
-        });
-        const list = last = appl.sort((a, b) => a.i - b.i);
-        const left = need.filter(id => !memOf(id)).length;
-        const prog = !left ? '' : done ? ` · ${toBn(left)}টি আবেদনের সদস্য পড়া যায়নি` : ` · <b>খোঁজা চলছে</b> — আরও ${toBn(left)}টি আবেদন বাকি; মিল পেলেই যোগ হবে`;
-        const who = mem.slice(0, 6).map(x => x.hits.map(m => `${esc(m.n || m.e)} (${esc(m.r || 'সদস্য')})`).join(', ')).join(' · ') + (mem.length > 6 ? ' …' : '');
-        const label = `👤 "${esc(q)}" — <b>${toBn(list.length)}টি</b> আবেদন, পুরো তালিকা (${toBn(items.length)}টি) থেকে${mem.length ? `<br><span class="dh-muted">সদস্য মিলেছে: ${who}</span>` : ''}${prog}`;
-        const key = list.map(x => x.i).join(',');
-        if (!list.length) {
-          const msg = `${toBn(items.length)}টি আবেদনের মধ্যে "${esc(q)}" নামে বা নম্বরে ${left && !done ? 'এখনো ' : ''}কাউকে পাওয়া যায়নি${prog}${done ? '। বানান একটু ছোট করে (যেমন নামের প্রথম অংশ) আবার চেষ্টা করুন' : ''}।`;
-          if (document.getElementById('dh-shown')) shownBar(msg); else editBox(title).innerHTML = `<p>${msg}</p>`;
-        } else if (key !== shownKey) {
-          if (await showInTable(list, label)) shownKey = key;
-        } else shownBar(label);
-      } finally { busy = false; }
-      if (again) { again = false; return draw(); }
+    let done = false, last = [], drawnKey = null;
+    const draw = () => {
+      if (run.stop || memRun !== run) return;
+      const list = [];
+      F.forEach((x, i) => {
+        const id = idAt(i), ms = id && memOf(id);
+        if (!ms) return;
+        const hits = memberHit({members: ms}, q);
+        if (hits.length) list.push({i, id, name: (knIndex[id] || {}).name || (ms.find(m => m.r === 'নিজ') || ms[0] || {}).n || '', hits});
+      });
+      last = list;
+      const left = need.filter(id => !memOf(id)).length;
+      const key = list.map(x => x.i).join(',') + '|' + left + '|' + done;
+      if (key === drawnKey && document.getElementById('dh-mem-box')) return;
+      drawnKey = key;
+      const prog = !left ? `${toBn(items.length)}টি আবেদনের সবগুলো দেখা হয়েছে।`
+        : done ? `${toBn(left)}টি আবেদনের সদস্য পড়া যায়নি (চেক ব্যর্থ বা থামানো)।`
+        : `<b>খোঁজা চলছে…</b> আরও ${toBn(left)}টি আবেদন বাকি — মিল পেলেই নিচে যোগ হবে।`;
+      const body = out();
+      body.innerHTML = `<p class="dh-mem-prog">${prog}</p>` +
+        (list.length ? `<p><b>${toBn(list.length)}টি আবেদনে মিলেছে</b> <button type="button" class="dh-chip2" data-a="table">📋 টেবিলে দেখান</button></p>
+          <ol class="dh-mem-list">${list.slice(0, 300).map(x => `<li><button type="button" class="id" data-id="${esc(x.id)}" title="সাইটের সার্চে এই আবেদন">${toBn(x.id)}</button> <span class="dh-muted">আবেদনকারী:</span> ${esc(x.name)}
+            ${x.hits.map(m => `<div class="dh-mem-hit">👪 <b>${esc(m.n || m.e)}</b>${m.e && m.n && m.e !== m.n ? ` <span class="dh-muted">/ ${esc(m.e)}</span>` : ''} · ${esc(m.r || 'সদস্য')}${m.id ? ` · <span class="dh-muted">${toBn(m.id)}</span>` : ''}</div>`).join('')}</li>`).join('')}</ol>`
+          : `<p>${left && !done ? 'এখনো ' : ''}"${esc(q)}" নামে বা নম্বরে কোনো সদস্য পাওয়া যায়নি।${done ? ' বানান একটু ছোট করে (যেমন নামের প্রথম অংশ) আবার চেষ্টা করুন।' : ''}</p>`);
+      body.querySelectorAll('button.id').forEach(b => b.onclick = () => serverSearch(b.dataset.id));
+      const tb = body.querySelector('[data-a="table"]');
+      if (tb) tb.onclick = () => showInTable(last, `👪 "${esc(q)}" — <b>${toBn(last.length)}টি</b> আবেদনে সদস্য মিলেছে`);
     };
-    await draw();
-    // the members of 🔒 ones first (quick: only their data is read), then the unchecked ones are checked
-    if (locked.length) await lockedMembers(F, K, locked, draw);
-    if (toCheck.size) {
-      const tick = setInterval(draw, 1500);
-      try { await checkItems(F.filter(x => toCheck.has(K.idOf(x, K.idKey))), K, title, true); }
-      finally { clearInterval(tick); }
-      await sleep(2000);
-    }
-    done = true;
-    await draw();
-    // the table could not show them: a plain list instead
-    if (last.length && !shownKey) {
-      const body2 = editBox(title);
-      body2.innerHTML = `<p>${toBn(items.length)}টি আবেদনের মধ্যে <b>${toBn(last.length)}টি মিলেছে</b>। আইডি চাপলে সাইটের নিজের সার্চে সেটি বসিয়ে খোঁজা হবে।</p>
-        <ol>${last.slice(0, 300).map(x => `<li><button type="button" class="id" data-id="${esc(x.id)}">${toBn(x.id)}</button> ${esc(x.name)}</li>`).join('')}</ol>`;
-      body2.querySelectorAll('button.id').forEach(b => b.onclick = () => serverSearch(b.dataset.id));
-    }
+    draw();
+    const tick = setInterval(draw, 1200);
+    try {
+      // the members of 🔒 ones first (quick: only their data is read, no check), then the unchecked ones are checked
+      if (locked.length) await lockedMembers(F, K, locked, draw, run);
+      if (toCheck.size && !run.stop) {
+        await checkItems(F.filter(x => toCheck.has(K.idOf(x, K.idKey))), K, title, true);
+        document.getElementById('dh-edit-box')?.remove();
+        await sleep(2000);
+      }
+    } finally { clearInterval(tick); }
+    done = true; draw();
   }
   // ── 📅 date buttons on application lists: search the WHOLE list by জমার তারিখ (like the name search) ──
   const DP_NAME = {today: 'আজ', yday: 'গতকাল', 7: 'গত ৭ দিন', 30: 'গত ৩০ দিন'};
@@ -1382,7 +1408,7 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
     if (L.ver == null) { draftStats(data.filter(d => inDate(d.i)), shown); return; }
     // application lists: the site's own filter does the filtering; the helper only adds "✎ সংশোধিত খুঁজুন"
     const st = document.getElementById('dh-stats');
-    const html = `<form id="dh-name-f" class="dh-namef" role="search"><input id="dh-name-q" type="search" placeholder="👤 নাম/আইডি — যেকোনো সদস্য (সব পাতা)" aria-label="আবেদনকারী বা পরিবারের যেকোনো সদস্যের নাম (বাংলা বা ইংরেজি) কিংবা জন্ম নিবন্ধন / এনআইডি নম্বর দিয়ে খুঁজুন" title="আবেদনকারী বা পরিবারের যেকোনো সদস্যের নাম বা জন্ম নিবন্ধন / এনআইডি নম্বর লিখে Enter চাপুন। পুরো তালিকা (সব পাতা) দেখা হয়; যেসব আবেদন এখনো চেক হয়নি সেগুলো আগে চেক হয়, তারপর মিলগুলো দেখায়।"><button type="submit" class="dh-chip2">খুঁজুন</button></form>` +
+    const html = `<form id="dh-name-f" class="dh-namef" role="search"><input id="dh-name-q" type="search" placeholder="নাম বা জন্ম নিবন্ধন / এনআইডি" aria-label="খোঁজার নাম বা নম্বর" title="নাম (বাংলা বা ইংরেজি) বা জন্ম নিবন্ধন / এনআইডি নম্বর লিখে বোতাম চাপুন — পুরো তালিকা (সব পাতা) দেখা হয়"><button type="submit" class="dh-chip2" data-w="member" title="পরিবারের যেকোনো সদস্য — নাম বা জন্ম নিবন্ধন / এনআইডি নম্বর। অচেকড আবেদনগুলো চেক হতে হতে মিলগুলো সাথে সাথে দেখায়; 🔒 স্থায়ীগুলোর শুধু সদস্যদের তথ্য পড়া হয়">👪 সদস্য</button><button type="submit" class="dh-chip2" data-w="applicant" title="শুধু আবেদনকারীর নাম — সাথে সাথে, চেক ছাড়াই">👤 আবেদনকারী</button></form>` +
       `<button type="button" class="dh-chip2 edit" id="dh-find-edit" title="পুরো তালিকায় (সব পাতা) সংশোধিত আবেদন খুঁজুন — একবার প্রত্যাখ্যাত, তথ্যসংগ্রাহক ঠিক করে আবার পাঠিয়েছেন">✎ সংশোধিত খুঁজুন</button>` +
       `<button type="button" class="dh-chip2" id="dh-check-all" title="পুরো তালিকার (সব পাতা, সাইটের এখনকার ফিল্টারসহ) যেসব আবেদন এখনো চেক হয়নি — শুধু সেগুলো চেক">🧾 অচেকড সব চেক</button>` +
       `<button type="button" class="dh-chip2" id="dh-recheck-all" title="পুরো তালিকার সব আবেদন আবার চেক — আগে চেক হওয়াগুলোও (নতুন নিয়ম/সংশোধনের পর)">🔁 সব আবার চেক</button>` +
@@ -1402,7 +1428,7 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
       st.querySelector('#dh-recheck-all').onclick = recheckEvery;
       st.querySelector('#dh-chkf').onclick = e => { const b = e.target.closest('[data-c]'); if (b) chkFilter(b.dataset.c); };
       st.querySelector('#dh-tagf').onchange = e => chkFilter(e.target.value ? 'tag:' + e.target.value : 'all');
-      st.querySelector('#dh-name-f').onsubmit = e => { e.preventDefault(); findByName(st.querySelector('#dh-name-q').value); };
+      st.querySelector('#dh-name-f').onsubmit = e => { e.preventDefault(); const v = st.querySelector('#dh-name-q').value; ((e.submitter && e.submitter.dataset.w) || 'member') === 'applicant' ? findByName(v) : findMember(v); };
     }
   }
 

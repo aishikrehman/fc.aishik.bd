@@ -583,3 +583,18 @@ tr.dh-isrej td.dh-idcell,tr.dh-isrej td.dh-kncol{background:#fdf0f0}tr.dh-isedit
 /* several reasons: one under another, long names wrap inside the cell */
 .dh-tags{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
 .dh-tags .dh-tag{display:block;margin:0;white-space:normal;max-width:100%;line-height:1.4}
+
+/* 👪 member search: its own results box (left side; the check messages use the right) */
+#dh-mem-box{position:fixed;left:16px;top:80px;z-index:2147482000;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 110px);display:flex;flex-direction:column;
+  background:#fff;border:1px solid #d6dbe3;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.18);font-size:14px;color:#1f2937}
+#dh-mem-box header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #e5e8ee}
+#dh-mem-box header .x{border:0;background:none;font-size:16px;cursor:pointer;color:#6b7280}
+#dh-mem-box .body{padding:10px 14px;overflow:auto}
+#dh-mem-box .body p{margin:0 0 8px}
+#dh-mem-box ol{margin:0;padding-left:22px}
+#dh-mem-box li{padding:5px 0;border-bottom:1px solid #f1f3f6}
+#dh-mem-box button.id{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:6px;padding:1px 8px;cursor:pointer;font-weight:600;font-size:13px}
+#dh-mem-box .dh-mem-hit{margin:2px 0 0 4px}
+#dh-mem-box .dh-mem-prog{color:#475569}
+@media (max-width:700px){#dh-mem-box{left:8px;right:8px;width:auto;top:auto;bottom:70px;max-height:60vh}}
+#dh-stats .dh-namef button.dh-chip2{white-space:nowrap}
