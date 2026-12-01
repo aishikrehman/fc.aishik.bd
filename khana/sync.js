@@ -5,7 +5,7 @@
 (() => {
   if (window.top !== window || window.__dhSync) return;
   window.__dhSync = true;
-  const SYNC = 'https://sync.aishik.bd/v1/';
+  const SYNC = 'https://dss-helper-sync.aishikrehman9888.workers.dev/v1/';
   const store = chrome.storage.local;
   const enc = new TextEncoder(), dec = new TextDecoder();
   const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');

@@ -9,7 +9,7 @@
   ],
   "host_permissions": [
     "https://familycard-api.bhata.gov.bd/*",
-    "https://sync.aishik.bd/*"
+    "https://dss-helper-sync.aishikrehman9888.workers.dev/*"
   ],
   "background": {
     "service_worker": "bg.js"
