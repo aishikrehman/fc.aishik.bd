@@ -12,6 +12,12 @@ export default {
       'Vary': 'Origin',
     };
     if (req.method === 'OPTIONS') return new Response(null, {headers: cors});
+    try { return await handle(req, env, cors); }
+    catch (e) { return new Response('try again later', {status: 503, headers: {...cors, 'Retry-After': '10'}}); }   // KV busy / limit: answer properly
+  },
+};
+async function handle(req, env, cors) {
+  {
     if ((req.headers.get('Origin') || '') !== ORIGIN) return new Response('forbidden', {status: 403, headers: cors});
     const m = new URL(req.url).pathname.match(/^\/v1\/([0-9a-f]{64})$/);
     if (!m) return new Response('not found', {status: 404, headers: cors});
@@ -27,5 +33,5 @@ export default {
       return new Response('ok', {headers: cors});
     }
     return new Response('method not allowed', {status: 405, headers: cors});
-  },
-};
+  }
+}

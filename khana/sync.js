@@ -74,13 +74,14 @@
       Object.keys(o).forEach(id => { if (!(id in n)) { (T[name] = T[name] || {})[id] = now; changed = true; } });
     });
     if (changed) await store.set({kn_sync_tomb: T});
-    soon(parts.some(([k]) => k !== 'kn_index') ? 1500 : 15000);
+    soon(parts.some(([k]) => k !== 'kn_index') ? 1500 : 60000);   // notes/marks quickly; check summaries at most once a minute (free-tier write limits)
   });
 
   // ── one round: fetch, merge, keep locally what is newer, send back what the server lacks ──
-  let running = false, again = false, timer = null, lastPut = '';
+  let running = false, again = false, timer = null, lastPut = '', fails = 0, retry = null;
   const soon = ms => { clearTimeout(timer); timer = setTimeout(run, ms); };
   async function run() {
+    clearTimeout(retry);
     if (running) { again = true; return; }
     running = true;
     try {
@@ -109,9 +110,13 @@
       }
       lastPut = sig;
       document.documentElement.dataset.dhSync = 'ok';
+      fails = 0;
     } catch (e) {
       document.documentElement.dataset.dhSync = 'error';
-      console.warn('DSS helper sync:', e && e.message || e);
+      // a passing network or server hiccup: try again in 10 s, 30 s, then 2 min; only a lasting problem is reported
+      fails++;
+      if (fails >= 3) console.warn('DSS helper sync:', e && e.message || e);
+      retry = setTimeout(run, [10000, 30000, 120000][Math.min(fails - 1, 2)]);
     } finally {
       running = false;
       if (again) { again = false; soon(1000); }
