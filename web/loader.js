@@ -145,13 +145,14 @@
     const setDesktop = on => { try { localStorage.setItem('dh_desktop', on ? '1' : '0'); } catch (e) { /* ignore */ } location.reload(); };
     const css = document.createElement('style');
     css.textContent = `
-#dh-appbar{position:fixed;left:0;right:0;bottom:0;z-index:2147482000;display:flex;background:#14365f;padding:2px 4px calc(2px + env(safe-area-inset-bottom));box-shadow:0 -2px 12px rgba(0,0,0,.25)}
+#dh-appbar{position:fixed;left:0;top:0;width:100vw;z-index:2147483600;display:flex;transform-origin:0 0;background:#14365f;padding:2px 4px calc(2px + env(safe-area-inset-bottom));box-shadow:0 -2px 12px rgba(0,0,0,.25)}
 #dh-appbar button,#dh-more button{flex:1;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:0;background:transparent;color:#fff;font:12px/1.2 system-ui,"Noto Sans Bengali",sans-serif;cursor:pointer;border-radius:10px}
 #dh-appbar button:active,#dh-more button:active{background:rgba(255,255,255,.14)}
 #dh-appbar .mdi,#dh-more .mdi{font-size:24px;line-height:24px}
 #dh-appbar button[hidden]{display:none}
-#dh-more{position:fixed;left:8px;right:8px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:2147482001;display:none;grid-template-columns:repeat(4,1fr);gap:4px;background:#1d4775;border-radius:14px;padding:6px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
-#dh-more.open{display:grid}`;
+#dh-more{position:absolute;left:8px;right:8px;bottom:calc(100% + 6px);z-index:1;display:none;grid-template-columns:repeat(4,1fr);gap:4px;background:#1d4775;border-radius:14px;padding:6px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+#dh-more.open{display:grid}
+#dh-web-audit{bottom:calc(58px + env(safe-area-inset-bottom)) !important}`;
     document.head.appendChild(css);
     const btn = (k, icon, label, fn) => {
       const x = document.createElement('button');
@@ -178,9 +179,20 @@
       btn('home', 'mdi-home-outline', 'হোম', () => go('/online-application-family-card/applied')),
       btn('audit', 'mdi-clipboard-check-outline', 'নিরীক্ষা', () => openAudit(null, true)),
       print, moreBtn);
-    if (desktop) bar.style.zoom = more.style.zoom = Math.max(1, 1280 / (screen.width || 1280)).toFixed(2);
     document.addEventListener('click', e => { if (!more.contains(e.target) && !moreBtn.contains(e.target)) more.classList.remove('open'); }, true);
-    document.body.append(more, bar);
+    bar.appendChild(more);
+    document.documentElement.appendChild(bar);          // outside <body>: the text-size zoom does not shrink or grow it
+    // always glued to the bottom edge of the SCREEN at the same size — also when zoomed in (desktop view), scrolled
+    // sideways, or with খানা নিরীক্ষা open over the page
+    const pin = () => {
+      const vv = window.visualViewport, s = vv ? vv.scale : 1;
+      const w = vv ? vv.width : innerWidth, h = vv ? vv.height : innerHeight, x = vv ? vv.offsetLeft : 0, y = vv ? vv.offsetTop : 0;
+      bar.style.width = (w * s) + 'px';
+      bar.style.transform = 'translate(' + x + 'px,' + (y + h - bar.offsetHeight / s) + 'px) scale(' + (1 / s) + ')';
+    };
+    pin();
+    if (window.visualViewport) { visualViewport.addEventListener('resize', pin); visualViewport.addEventListener('scroll', pin); }
+    addEventListener('resize', pin); addEventListener('scroll', pin, {passive: true});
     document.body.style.paddingBottom = '64px';                // nothing hides behind the bar
     // প্রিন্ট only where there is a list to print
     const update = () => { print.hidden = !document.getElementById('dh-print-rem'); };
