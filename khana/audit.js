@@ -441,7 +441,7 @@ ${P.length ? P.map((f, i) => `<tr><td>${toBn(i + 1)}</td><td><span class="sev s$
 <div class="sign"><div>যাচাইকারীর নাম</div><div>পদবি</div><div>তারিখ</div><div>স্বাক্ষর</div></div>
 <p class="note">এটি তথ্য যাচাইয়ের ফর্ম, কারও বিরুদ্ধে ব্যবস্থার সুপারিশ নয়; প্রতিটি অসঙ্গতির নির্দোষ ব্যাখ্যাও থাকতে পারে — যা পাওয়া গেছে তা-ই লিখুন। তৈরি: ${toBn(today.getDate())}/${toBn(today.getMonth() + 1)}/${toBn(today.getFullYear())}</p>
 </div></body></html>`;
-    const url = URL.createObjectURL(new Blob([html], {type: 'text/html'}));
+    const url = URL.createObjectURL(new Blob([(window.__dhIconHtml ? window.__dhIconHtml(html) : html)], {type: 'text/html'}));
     window.open(url, '_blank');
     setTimeout(() => URL.revokeObjectURL(url), 120000);
   }
@@ -457,7 +457,7 @@ ${P.length ? P.map((f, i) => `<tr><td>${toBn(i + 1)}</td><td><span class="sev s$
     e.preventDefault();
     openCompare([selected, ...b.dataset.cmp.split(',').filter(Boolean)]);
   });
-  function openCompare(ids) {
+  function compareHtml(ids) {
     const A = ids.map(id => apps[id] && apps[id].app).filter(Boolean);
     if (A.length < 2) return status('মিলে যাওয়া আবেদনটি এই ব্রাউজারে চেক করা নেই — আগে সেটি চেক করুন।', true);
     const en = s => String(s ?? '').replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
@@ -521,8 +521,16 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
 <tr><th>ছবি</th>${A.map(a => `<td>${photo(a)}</td>`).join('')}</tr>${body}
 <tr><th>সদস্য<div class="sm">নাম · সম্পর্ক · বয়স / নম্বর · জন্ম</div></th>${members}</tr>
 </tbody></table><p class="legend"><i>হলুদ</i> = পরিচয়ের তথ্য দুই আবেদনে হুবহু এক (নাম, পিতা-মাতা, পরিচয় নম্বর, জন্ম তারিখ, মোবাইল, হিসাব নম্বর, সদস্য) — একই মানুষ/খানা দুবার কি না সরেজমিনে দেখুন। একই গ্রাম, তথ্যসংগ্রাহক বা ঘরের ধরন মেলা স্বাভাবিক, তাই সেগুলো চিহ্নিত নয়।</p></div></body></html>`;
+    return window.__dhIconHtml ? window.__dhIconHtml(html) : html;
+  }
+  // its own tab at a real address — fc.bhata.gov.bd/khana-nirikkha#cmp=<id>,<id> — so it can be kept, shared in the
+  // browser's history and reloaded (the helper there builds খানা নিরীক্ষা, which sees "cmp=" and shows the comparison)
+  const ORIGIN = (() => { try { return window.top.location.origin; } catch (e) { return 'https://fc.bhata.gov.bd'; } })();
+  function openCompare(ids) {
+    const html = compareHtml(ids);
+    if (!html) return;
     // FC Browser (Android app) has no second tab: show it in place of খানা নিরীক্ষা, with a way back
-    const w = (window.FCApp || (window.parent && window.parent.FCApp)) ? null : window.open('', 'dh-compare-' + ids.join('-'));
+    const w = (window.FCApp || (window.parent && window.parent.FCApp)) ? null : window.open(ORIGIN + '/khana-nirikkha#cmp=' + ids.map(encodeURIComponent).join(','), '_blank');
     if (!w) {
       const box = document.createElement('div');
       box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#fff;overflow:auto';
@@ -532,7 +540,16 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
       box.querySelector('iframe').srcdoc = html;
       return;
     }
-    w.document.open(); w.document.write(html); w.document.close(); w.focus();
+    // where the helper does not start by itself in a new tab (bookmark): write the comparison in once the page is there
+    const t0 = Date.now();
+    const iv = setInterval(() => {
+      try {
+        if (w.closed || w.__dhAuditTab) return clearInterval(iv);
+        if (w.location.pathname !== '/khana-nirikkha' || w.document.readyState !== 'complete' || Date.now() - t0 < 2500) { if (Date.now() - t0 > 30000) clearInterval(iv); return; }
+        clearInterval(iv); w.__dhAuditTab = 1;
+        w.document.open(); w.document.write(html); w.document.close(); w.focus();
+      } catch (err) { clearInterval(iv); }
+    }, 300);
   }
   const problemsOf = id => allFlags(id).filter(f => f.w > 0 && !NOT_DATA.has(f.code)).map(f => ({lvl: f.w >= 3 ? 'bad' : 'warn', t: f.msg, fix: f.fix}));
   const commentText = id => problemsOf(id).map(p => `✖ ${p.t}` + (p.fix ? `\n✔ ${p.fix}` : '')).join('\n\n');
@@ -726,6 +743,10 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
 
   (async () => {
     await load();
+    if (window.__dhAuditTab && /^#cmp=/.test(location.hash)) {
+      const html = compareHtml(location.hash.slice(5).split(',').map(decodeURIComponent).filter(Boolean));
+      if (html) { document.open(); document.write(html); document.close(); return; }
+    }
     fillSettings();
     const ids = Object.keys(apps).sort((a, b) => apps[b].at - apps[a].at);
     const want = decodeURIComponent(location.hash.slice(1)) || window.__DH_WANT || '';

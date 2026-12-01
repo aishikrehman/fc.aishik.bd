@@ -1114,6 +1114,7 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
 <td>${esc(x.village || '—')}${x.ward ? ` · ওয়ার্ড ${esc(x.ward)}` : ''}<div class="en">${esc(x.col || '')}</div></td>
 <td>${memb(x)}</td><td>${comment(x)}</td><td>${prob(x.checked)}</td></tr>`).join('')}
 </tbody></table></body></html>`;
+    html = (window.__dhIconHtml ? window.__dhIconHtml(html) : html);                                // emoji pictures → line icons
     // FC Browser (the Android app): its own print system takes the page
     if (window.FCApp && window.FCApp.print) { window.FCApp.print(html); return; }
     // print from a hidden frame in this tab
@@ -2684,7 +2685,7 @@ table.detail{font-size:13px}table.detail td{vertical-align:top}td.num{text-align
   }
   function openHousehold() {
     if (!lastReport) return;
-    const url = URL.createObjectURL(new Blob([householdHtml(lastReport)], {type: 'text/html'}));
+    const url = URL.createObjectURL(new Blob([(window.__dhIconHtml ? window.__dhIconHtml(householdHtml(lastReport)) : householdHtml(lastReport))], {type: 'text/html'}));
     window.open(url, '_blank');
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
@@ -3122,7 +3123,7 @@ document.getElementById('exp').onclick=()=>{const head=['আবেদন আই�
 draw();
 </script></body></html>`;
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([page], {type: 'text/html'}));
+    a.href = URL.createObjectURL(new Blob([(window.__dhIconHtml ? window.__dhIconHtml(page) : page)], {type: 'text/html'}));
     a.download = 'field-' + ((S.rp && S.rp.key === 'custom') ? S.rp.from : (S.rp ? S.rp.key : 'all')) + '.html'; a.click();
   }
 

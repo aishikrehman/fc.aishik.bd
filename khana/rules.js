@@ -508,9 +508,21 @@ MST NARGIS AKTER: 1, 3, 5`;
       if (set.size > 1) set.forEach(id => add(id, 'KN-129', 'উচ্চ', 'অন্য আবেদনের সাথে মিল', `একই ওয়ার্ডে একই পিতা-মাতার আরেকটি আবেদন: ${others(set, id)}`, 'ভাই-বোন আলাদা খানা, নাকি একই খানা ভেঙে দুবার — যাচাই করুন।', rest(set, id)));
     });
     // KN-124: one user id, different names/mobiles
+    // names and mobiles are compared separately, and a blank one (the site sometimes leaves the user's mobile out)
+    // is not "different"; only the applications whose own value differs from the user's usual one are marked
     const users = new Map();
-    list.forEach(a => { const u = a.entry.userId; if (!u) return; if (!users.has(u)) users.set(u, new Set()); users.get(u).add(`${norm(a.entry.name).toUpperCase()}|${a.entry.mobile}`); });
-    list.forEach(a => { const s = users.get(a.entry.userId); if (s && s.size > 1) add(a.id, 'KN-124', 'মধ্যম', 'এন্ট্রি ব্যবহারকারী', `ইউজার আইডি ${a.entry.userId}-এর নাম/মোবাইল ভিন্ন ভিন্ন আবেদনে ভিন্ন`, 'শেয়ার্ড লগইন বা ভুল এন্ট্রি কি না দেখুন।'); });
+    const uName = a => norm(a.entry.name).toUpperCase().replace(/[^A-Zঀ-৿]/g, ''), uMob = a => String(a.entry.mobile || '').replace(/\D/g, '').slice(-10);
+    list.forEach(a => { const u = a.entry.userId; if (!u) return;
+      if (!users.has(u)) users.set(u, {n: new Map(), m: new Map()});
+      const U = users.get(u), n = uName(a), m = uMob(a);
+      if (n) U.n.set(n, (U.n.get(n) || 0) + 1);
+      if (m) U.m.set(m, (U.m.get(m) || 0) + 1); });
+    const usual = M => [...M.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
+    list.forEach(a => { const U = users.get(a.entry.userId); if (!U) return;
+      const n = uName(a), m = uMob(a), what = [];
+      if (n && U.n.size > 1 && n !== usual(U.n)) what.push('নাম');
+      if (m && U.m.size > 1 && m !== usual(U.m)) what.push('মোবাইল');
+      if (what.length) add(a.id, 'KN-124', 'মধ্যম', 'এন্ট্রি ব্যবহারকারী', `ইউজার আইডি ${a.entry.userId}-এর ${what.join(' ও ')} এই আবেদনে অন্যগুলোর চেয়ে ভিন্ন`, 'শেয়ার্ড লগইন বা ভুল এন্ট্রি কি না দেখুন।'); });
     // KN-127: several applications from one ward inside the window
     const win = (+st.batchWindowMin || 20) * 60000;
     const wardGroups = new Map();
