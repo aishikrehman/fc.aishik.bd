@@ -263,3 +263,9 @@ table.addr tr.diff td { background: var(--s2bg); }
 #dc-pane .dc-reg { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 #dc-pane .dc-reg select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; max-width: 60%; }
 #dc-pane .dc-ph { display: flex; gap: 6px; align-items: center; }
+
+/* big screens: পারিবারিক গাছ and অসঙ্গতি ও করণীয় side by side */
+.two-col { display: grid; gap: 16px; align-items: start; }
+.two-col > .card { margin: 0; min-width: 0; }
+@media (min-width: 1200px) { .two-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.two-col .tree, .two-col [class*="tree"] { overflow-x: auto; }

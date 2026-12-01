@@ -363,6 +363,7 @@
           <button class="btn danger" id="act-del" type="button">মুছুন</button>
         </div>
       </div>
+      <div class="two-col">
       <div class="card"><div class="card-h"><h2>পারিবারিক গাছ <span class="pill">${toBn(a.members.length)} জন</span></h2>
           ${evUrls(a).length ? `<button class="btn primary small" id="act-ev" type="button" title="সব জন্ম নিবন্ধন everify-তে একই ট্যাবে পরপর — নম্বর ও জন্ম তারিখ বসানো থাকবে, ক্যাপচা আপনি দেবেন; ফল এলে নাম, জন্ম তারিখ, পিতা-মাতার নাম মিলিয়ে দেখাবে">🔎 সব জন্ম নিবন্ধন যাচাই (${toBn(evUrls(a).length)})</button>` : ''}</div>
         ${treeHtml(a.members) || '<p class="muted">—</p>'}
@@ -372,6 +373,7 @@
           <div class="flag"><div><span class="chip sev-${f.sev}">${f.sev}</span><span class="code">${f.code}</span></div>
           <div><div>${esc(f.msg)}${f.batch ? '<span class="tag">ব্যাচ</span>' : ''}${f.pairs ? `<div class="cmp-list">${f.pairs.filter(p => apps[p.id]).map(p => `<button type="button" class="cmp-b sm" data-cmp="${esc(p.id)}" title="পাশাপাশি মিলিয়ে দেখুন — নতুন ট্যাবে">⚖ ${toBn(p.id)} · ${toBn(p.pct)}%</button>`).join('')}</div>` : ''}${!f.pairs && (f.with || []).some(w => apps[w]) ? `<button type="button" class="cmp-b" data-cmp="${esc(f.with.filter(w => apps[w]).join(','))}" title="এই আবেদন আর মিলে যাওয়া আবেদন পাশাপাশি — নতুন ট্যাবে">⚖ মিলিয়ে দেখুন</button>` : ''}${f.field ? '<span class="tag">সরেজমিন</span>' : ''}</div>${f.fix ? `<div class="fix">${esc(f.fix)}</div>` : ''}</div></div>`).join('')}</div>`).join('')}</div>`
           : '<p class="clean">✔ কোনো অসঙ্গতি পাওয়া যায়নি।</p>'}
+      </div>
       </div>
       <div class="card"><h2>আবেদন ও কার্যক্রম</h2>${kv({...(S.top || {}), ...(S.program || {}), 'পিডিএফ প্রস্তুতির সময়': (a.prepText || '').replace(/^.*?:\s*/, '')})}</div>
       <div class="card"><h2>ব্যক্তিগত তথ্য</h2>${kv(S.personal)}</div>
