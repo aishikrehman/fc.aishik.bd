@@ -617,40 +617,88 @@
     return (e.members || []).filter(m => byId ? m.id && m.id.includes(dq) : [m.n, m.e].some(v => v && nameNorm(v).includes(nq)));
   };
   const memberIdsKept = e => (e.members || []).every(m => 'id' in m);
-  async function showNames({items, error}, q, again) {
+  // 🔒 permanent ones are never checked again, so their members are read straight from the site's data (kept on this
+  // device only, kn_members); the check result and the lock stay as they are
+  let knMembers = null;
+  const memOf = id => (knIndex[id] && memberIdsKept(knIndex[id]) ? knIndex[id].members : null) || (knMembers && knMembers[id]) || null;
+  const deepKey = (o, k) => { if (!o || typeof o !== 'object') return null; if (k in o) return o[k]; for (const v of Object.values(o)) { const f = deepKey(v, k); if (f) return f; } return null; };
+  async function lockedMembers(F, K, ids, onEach) {
+    const T = (pidTpl && pidTpl.path === location.pathname) ? pidTpl : await previewTemplate(F, K);
+    if (T && !pidTpl) pidTpl = {...T, path: location.pathname};
+    if (!T) return;
+    const rel = r => !r ? '' : typeof r === 'object' ? (r.name_bn || r.name || r.name_en || '') : String(r);
+    for (const id of ids) {
+      const x = F.find(z => K.idOf(z, K.idKey) === id), pid = x && x[T.pidKey];
+      if (pid == null) continue;
+      const r = await fetchApp(String(pid));
+      try {
+        const fm = deepKey(JSON.parse(r.text || 'null'), 'family_members');
+        if (!Array.isArray(fm)) continue;
+        knMembers[id] = fm.map(m => ({n: m.name_bn || m.name_en || '', e: m.name_en || '', r: rel(m.relationship), id: digits(m.verification_number || '').replace(/\D/g, '')}));
+        await chrome.storage.local.set({kn_members: knMembers});
+        onEach();
+      } catch (e) { /* not readable: skipped */ }
+    }
+  }
+  // live: matches show in the table as soon as each application is read/checked; the rest go on meanwhile
+  async function showNames({items, error}, q) {
     const title = `👤 "${q}" — আবেদনকারী বা যেকোনো সদস্য`;
     const body = editBox(title);
     if (!items) { body.innerHTML = `<p>পুরো তালিকা আনা যায়নি${error ? ' (' + esc(error) + ')' : ''}।</p>`; return; }
     const F = items.map(flatItem), K = fieldKeys(F);
-    // first: every application in the list must be checked (with member IDs) before members can be searched
-    if (!again && K.idKey) {
-      const need = F.filter(x => { const id = K.idOf(x, K.idKey), e = knIndex[id]; return id && !knDone[id] && (!e || !memberIdsKept(e)); });
-      if (need.length) {
-        body.innerHTML = `<p>${toBn(need.length)}টি আবেদন এখনো চেক হয়নি (বা সদস্যদের আইডি রাখা হয়নি) — আগে সেগুলো চেক হচ্ছে, শেষ হলে নিজে থেকেই খোঁজা হবে।</p>`;
-        await sleep(600);
-        const ok = await checkItems(need, K, title, true);
-        if (ok) { await sleep(2000); return showNames({items}, q, true); }
-      }
+    if (!knMembers) knMembers = (await chrome.storage.local.get('kn_members')).kn_members || {};
+    const idAt = i => K.idKey ? K.idOf(F[i], K.idKey) : '';
+    const need = K.idKey ? F.map((x, i) => idAt(i)).filter(id => id && !memOf(id)) : [];
+    const toCheck = new Set(need.filter(id => !knDone[id])), locked = need.filter(id => knDone[id]);
+    let shownKey = '', busy = false, again = false, done = false, last = [];
+    const draw = async () => {
+      if (busy) { again = true; return; }
+      if (shownKey && !document.getElementById("dh-shown")) return;   // you went back to the normal list: stop showing
+      busy = true;
+      try {
+        const {list: appl} = nameMatches(items, q);
+        const seen = new Set(appl.map(x => x.i)), mem = [];
+        F.forEach((x, i) => {
+          const id = idAt(i), ms = id && memOf(id);
+          if (!ms) return;
+          const hits = memberHit({members: ms}, q).filter(m => m.r !== 'নিজ' || !seen.has(i));
+          if (!hits.length) return;
+          mem.push({i, id, hits});
+          if (!seen.has(i)) { seen.add(i); appl.push({i, id, name: (knIndex[id] || {}).name || '', others: '', col: ''}); }
+        });
+        const list = last = appl.sort((a, b) => a.i - b.i);
+        const left = need.filter(id => !memOf(id)).length;
+        const prog = !left ? '' : done ? ` · ${toBn(left)}টি আবেদনের সদস্য পড়া যায়নি` : ` · <b>খোঁজা চলছে</b> — আরও ${toBn(left)}টি আবেদন বাকি; মিল পেলেই যোগ হবে`;
+        const who = mem.slice(0, 6).map(x => x.hits.map(m => `${esc(m.n || m.e)} (${esc(m.r || 'সদস্য')})`).join(', ')).join(' · ') + (mem.length > 6 ? ' …' : '');
+        const label = `👤 "${esc(q)}" — <b>${toBn(list.length)}টি</b> আবেদন, পুরো তালিকা (${toBn(items.length)}টি) থেকে${mem.length ? `<br><span class="dh-muted">সদস্য মিলেছে: ${who}</span>` : ''}${prog}`;
+        const key = list.map(x => x.i).join(',');
+        if (!list.length) {
+          const msg = `${toBn(items.length)}টি আবেদনের মধ্যে "${esc(q)}" নামে বা নম্বরে ${left && !done ? 'এখনো ' : ''}কাউকে পাওয়া যায়নি${prog}${done ? '। বানান একটু ছোট করে (যেমন নামের প্রথম অংশ) আবার চেষ্টা করুন' : ''}।`;
+          if (document.getElementById('dh-shown')) shownBar(msg); else editBox(title).innerHTML = `<p>${msg}</p>`;
+        } else if (key !== shownKey) {
+          if (await showInTable(list, label)) shownKey = key;
+        } else shownBar(label);
+      } finally { busy = false; }
+      if (again) { again = false; return draw(); }
+    };
+    await draw();
+    // the members of 🔒 ones first (quick: only their data is read), then the unchecked ones are checked
+    if (locked.length) await lockedMembers(F, K, locked, draw);
+    if (toCheck.size) {
+      const tick = setInterval(draw, 1500);
+      try { await checkItems(F.filter(x => toCheck.has(K.idOf(x, K.idKey))), K, title, true); }
+      finally { clearInterval(tick); }
+      await sleep(2000);
     }
-    const {list: appl} = nameMatches(items, q);
-    const seen = new Set(appl.map(x => x.i)), mem = [];
-    if (K.idKey) F.forEach((x, i) => {
-      const id = K.idOf(x, K.idKey), e = knIndex[id]; if (!e) return;
-      const hits = memberHit(e, q).filter(m => m.r !== 'নিজ' || !seen.has(i));
-      if (!hits.length) return;
-      mem.push({i, id, hits});
-      if (!seen.has(i)) { seen.add(i); appl.push({i, id, name: e.name || '', others: '', col: ''}); }
-    });
-    const list = appl.sort((a, b) => a.i - b.i);
-    const unchecked = K.idKey ? F.filter(x => !knIndex[K.idOf(x, K.idKey)]).length : 0;
-    const left = unchecked ? ` · ${toBn(unchecked)}টি অচেকড আবেদনের সদস্য খোঁজা হয়নি` : '';
-    if (!list.length) { body.innerHTML = `<p>${toBn(items.length)}টি আবেদনের মধ্যে "${esc(q)}" নামে বা নম্বরে কাউকে পাওয়া যায়নি${left}। বানান একটু ছোট করে (যেমন নামের প্রথম অংশ) আবার চেষ্টা করুন।</p>`; return; }
-    const who = mem.slice(0, 6).map(x => x.hits.map(m => `${esc(m.n || m.e)} (${esc(m.r || 'সদস্য')})`).join(', ')).join(' · ') + (mem.length > 6 ? ' …' : '');
-    if (await showInTable(list, `👤 "${esc(q)}" — <b>${toBn(list.length)}টি</b> আবেদন, পুরো তালিকা (${toBn(items.length)}টি) থেকে${mem.length ? `<br><span class="dh-muted">সদস্য মিলেছে: ${who}</span>` : ''}${left}`)) return;
-    body.innerHTML = `<p>${toBn(items.length)}টি আবেদনের মধ্যে <b>${toBn(list.length)}টি মিলেছে</b>। আইডি চাপলে সাইটের নিজের সার্চে সেটি বসিয়ে খোঁজা হবে।</p>
-      <ol>${list.slice(0, 300).map(x => `<li><button type="button" class="id" data-id="${esc(x.id)}">${toBn(x.id)}</button> ${esc(x.name)}${x.others ? ` <span class="dh-muted">/ ${esc(x.others)}</span>` : ''}${x.col ? ` <span class="dh-muted">· ${esc(x.col)}</span>` : ''}</li>`).join('')}</ol>
-      ${list.length > 300 ? `<p class="dh-muted">প্রথম ৩০০টি দেখানো হলো — নাম আরেকটু লিখে খুঁজুন।</p>` : ''}`;
-    body.querySelectorAll('button.id').forEach(b => b.onclick = () => serverSearch(b.dataset.id));
+    done = true;
+    await draw();
+    // the table could not show them: a plain list instead
+    if (last.length && !shownKey) {
+      const body2 = editBox(title);
+      body2.innerHTML = `<p>${toBn(items.length)}টি আবেদনের মধ্যে <b>${toBn(last.length)}টি মিলেছে</b>। আইডি চাপলে সাইটের নিজের সার্চে সেটি বসিয়ে খোঁজা হবে।</p>
+        <ol>${last.slice(0, 300).map(x => `<li><button type="button" class="id" data-id="${esc(x.id)}">${toBn(x.id)}</button> ${esc(x.name)}</li>`).join('')}</ol>`;
+      body2.querySelectorAll('button.id').forEach(b => b.onclick = () => serverSearch(b.dataset.id));
+    }
   }
   // ── 📅 date buttons on application lists: search the WHOLE list by জমার তারিখ (like the name search) ──
   const DP_NAME = {today: 'আজ', yday: 'গতকাল', 7: 'গত ৭ দিন', 30: 'গত ৩০ দিন'};
