@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DSS-MIS Helper",
-  "version": "5.24",
+  "version": "5.25",
   "description": "ফ্যামিলি কার্ড (fc.bhata.gov.bd) সহায়ক: তালিকা, রিপোর্ট ও খানা নিরীক্ষা — পুরো আবেদনপত্র পিডিএফ সরাসরি যাচাই।",
   "permissions": ["storage", "unlimitedStorage"],
   "host_permissions": ["https://familycard-api.bhata.gov.bd/*"],
