@@ -337,6 +337,7 @@
     const otherSecs = Object.keys(S).filter(k => !known.includes(k));
     box.innerHTML = `
       <div class="card">
+        <div class="top-split"><div class="ts-info">
         <div class="head">
           <div>
             <h2>${esc(ap.nameBn || '—')} <span class="muted">${esc(ap.nameEn || '')}</span></h2>
@@ -355,7 +356,8 @@
           <div class="fact"><b>মোট ব্যয়</b>${a.money.total != null ? toBn(a.money.total) + ' টাকা' : '—'}</div>
           <div class="fact"><b>এন্ট্রি</b>${esc(a.entry.name || '—')}</div>
         </div>
-        ${decideHtml(a)}
+        </div>
+        <div class="ts-decide">${decideHtml(a)}</div></div>
         <div class="actions">
           <button class="btn" id="act-copy" type="button">📋 মন্তব্য কপি</button>
           <button class="btn" id="act-form" type="button" title="খানায় গিয়ে মিলিয়ে নেওয়ার A4 ফর্ম: সদস্য-তালিকা, প্রতিটি অসঙ্গতির পাশে যাচাইয়ের ফল, মন্তব্য ও স্বাক্ষর">🖨 সরেজমিন যাচাই-ফর্ম</button>

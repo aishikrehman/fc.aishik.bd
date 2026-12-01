@@ -269,3 +269,12 @@ table.addr tr.diff td { background: var(--s2bg); }
 .two-col > .card { margin: 0; min-width: 0; }
 @media (min-width: 1200px) { .two-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .two-col .tree, .two-col [class*="tree"] { overflow-x: auto; }
+
+/* big screens: the application (name, photos, facts) left, the সাইটে যাচাই panel right */
+.top-split { display: grid; gap: 16px; align-items: start; }
+.top-split > div { min-width: 0; }
+@media (min-width: 1200px) {
+  .top-split { grid-template-columns: minmax(0, 1.4fr) minmax(340px, 1fr); }
+  .top-split .decide { margin-top: 0; }
+  .top-split .facts { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+}
