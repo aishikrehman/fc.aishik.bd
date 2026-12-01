@@ -495,15 +495,17 @@ MST NARGIS AKTER: 1, 3, 5`;
   function batch(apps, settings) {
     const st = {...DEFAULTS, ...(settings || {})};
     const out = {};                       // id → flags
-    const add = (id, code, sev, cat, msg, fix) => { (out[id] = out[id] || []).push({code, sev, w: SEV[sev], cat, msg, fix: fix || '', batch: true}); };
+    // with: the other applications this finding is about (the খানা নিরীক্ষা page shows them side by side)
+    const add = (id, code, sev, cat, msg, fix, withIds) => { (out[id] = out[id] || []).push({code, sev, w: SEV[sev], cat, msg, fix: fix || '', batch: true, ...(withIds ? {with: withIds} : {})}); };
+    const rest = (set, id) => [...set].filter(x => x !== id);
     const list = apps.filter(a => a && a.id);
     const by = (keyFn, minLen = 1) => { const m = new Map(); list.forEach(a => { [].concat(keyFn(a) || []).forEach(k => { if (k && String(k).length >= minLen) { if (!m.has(k)) m.set(k, new Set()); m.get(k).add(a.id); } }); }); return m; };
     const others = (set, id) => [...set].filter(x => x !== id).map(toBn).join(', ');
-    by(a => a.members.map(m => m.idNo).concat(a.applicant.nid), 10).forEach((set, k) => { if (set.size > 1) set.forEach(id => add(id, 'KN-134', 'উচ্চ', 'অন্য আবেদনের সাথে মিল', `পরিচয় নম্বর ${toBn(k)} অন্য আবেদনেও আছে: ${others(set, id)}`, 'দুটো আবেদন পাশাপাশি দেখুন — একই খানা দুবার জমা কি না।')); });
-    by(a => a.applicant.mobile, 11).forEach((set, k) => { if (set.size > 1) set.forEach(id => add(id, 'KN-132', 'উচ্চ', 'অন্য আবেদনের সাথে মিল', `মোবাইল ${k} অন্য আবেদনেও: ${others(set, id)}`)); });
-    by(a => /\d{6,}/.test(a.bank.accNo) ? a.bank.accNo.replace(/\D/g, '') : null, 6).forEach((set, k) => { if (set.size > 1) set.forEach(id => add(id, 'KN-128', 'গুরুতর', 'অন্য আবেদনের সাথে মিল', `হিসাব নম্বর ${toBn(k)} একাধিক খানায়: ${others(set, id)}`)); });
+    by(a => a.members.map(m => m.idNo).concat(a.applicant.nid), 10).forEach((set, k) => { if (set.size > 1) set.forEach(id => add(id, 'KN-134', 'উচ্চ', 'অন্য আবেদনের সাথে মিল', `পরিচয় নম্বর ${toBn(k)} অন্য আবেদনেও আছে: ${others(set, id)}`, 'দুটো আবেদন পাশাপাশি দেখুন — একই খানা দুবার জমা কি না।', rest(set, id))); });
+    by(a => a.applicant.mobile, 11).forEach((set, k) => { if (set.size > 1) set.forEach(id => add(id, 'KN-132', 'উচ্চ', 'অন্য আবেদনের সাথে মিল', `মোবাইল ${k} অন্য আবেদনেও: ${others(set, id)}`, '', rest(set, id))); });
+    by(a => /\d{6,}/.test(a.bank.accNo) ? a.bank.accNo.replace(/\D/g, '') : null, 6).forEach((set, k) => { if (set.size > 1) set.forEach(id => add(id, 'KN-128', 'গুরুতর', 'অন্য আবেদনের সাথে মিল', `হিসাব নম্বর ${toBn(k)} একাধিক খানায়: ${others(set, id)}`, '', rest(set, id))); });
     by(a => a.perm && !NA(a.applicant.fatherBn) && !NA(a.applicant.motherBn) ? `${a.perm.ward}|${skel(cleanName(a.applicant.fatherBn))}|${skel(cleanName(a.applicant.motherBn))}` : null).forEach(set => {
-      if (set.size > 1) set.forEach(id => add(id, 'KN-129', 'উচ্চ', 'অন্য আবেদনের সাথে মিল', `একই ওয়ার্ডে একই পিতা-মাতার আরেকটি আবেদন: ${others(set, id)}`, 'ভাই-বোন আলাদা খানা, নাকি একই খানা ভেঙে দুবার — যাচাই করুন।'));
+      if (set.size > 1) set.forEach(id => add(id, 'KN-129', 'উচ্চ', 'অন্য আবেদনের সাথে মিল', `একই ওয়ার্ডে একই পিতা-মাতার আরেকটি আবেদন: ${others(set, id)}`, 'ভাই-বোন আলাদা খানা, নাকি একই খানা ভেঙে দুবার — যাচাই করুন।', rest(set, id)));
     });
     // KN-124: one user id, different names/mobiles
     const users = new Map();
@@ -528,7 +530,7 @@ MST NARGIS AKTER: 1, 3, 5`;
       if (use.length >= 5) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
         const a = list[i], b = list[j];
         const same = use.filter(k => String(a.pmt[k]) === String(b.pmt[k])).length / use.length;
-        if (same * 100 >= +st.sameAnswersPct) { add(a.id, 'KN-133', 'উচ্চ', 'অন্য আবেদনের সাথে মিল', `আবেদন ${toBn(b.id)}-এর সাথে ${toBn(Math.round(same * 100))}% উত্তর হুবহু এক`, 'কপি করে বসানো কি না সরেজমিনে দেখুন।'); add(b.id, 'KN-133', 'উচ্চ', 'অন্য আবেদনের সাথে মিল', `আবেদন ${toBn(a.id)}-এর সাথে ${toBn(Math.round(same * 100))}% উত্তর হুবহু এক`, 'কপি করে বসানো কি না সরেজমিনে দেখুন।'); }
+        if (same * 100 >= +st.sameAnswersPct) { add(a.id, 'KN-133', 'উচ্চ', 'অন্য আবেদনের সাথে মিল', `আবেদন ${toBn(b.id)}-এর সাথে ${toBn(Math.round(same * 100))}% উত্তর হুবহু এক`, 'কপি করে বসানো কি না সরেজমিনে দেখুন।', [b.id]); add(b.id, 'KN-133', 'উচ্চ', 'অন্য আবেদনের সাথে মিল', `আবেদন ${toBn(a.id)}-এর সাথে ${toBn(Math.round(same * 100))}% উত্তর হুবহু এক`, 'কপি করে বসানো কি না সরেজমিনে দেখুন।', [a.id]); }
       }
     }
     // KN-060: identical spending split everywhere

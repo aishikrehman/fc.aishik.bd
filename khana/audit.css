@@ -228,3 +228,7 @@ table.addr tr.diff td { background: var(--s2bg); }
 .tree .p .ev { margin: 6px 0 0; display: inline-flex; }
 .card .note { margin-top: 12px; padding: 10px 14px; border-radius: 10px; background: #fff8e1; border: 1px solid #f3dc8a; color: #5c4400; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .card .note { background: #33290d; border-color: #6b5413; color: #f3d98a; } }
+
+/* ⚖ মিলিয়ে দেখুন */
+.cmp-b{margin-left:8px;font:inherit;font-size:13px;padding:2px 10px;border-radius:14px;border:1px solid #2563eb;background:#eff6ff;color:#1d4ed8;cursor:pointer}
+.cmp-b:hover{background:#dbeafe}

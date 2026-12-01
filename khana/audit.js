@@ -355,7 +355,7 @@
       <div class="card"><h2>অসঙ্গতি ও করণীয়</h2>
         ${F.length ? `<div class="flags">${cats.map(c => `<div class="cat"><h3>${esc(c.name)}</h3>${c.list.map(f => `
           <div class="flag"><div><span class="chip sev-${f.sev}">${f.sev}</span><span class="code">${f.code}</span></div>
-          <div><div>${esc(f.msg)}${f.batch ? '<span class="tag">ব্যাচ</span>' : ''}${f.field ? '<span class="tag">সরেজমিন</span>' : ''}</div>${f.fix ? `<div class="fix">${esc(f.fix)}</div>` : ''}</div></div>`).join('')}</div>`).join('')}</div>`
+          <div><div>${esc(f.msg)}${f.batch ? '<span class="tag">ব্যাচ</span>' : ''}${(f.with || []).some(w => apps[w]) ? `<button type="button" class="cmp-b" data-cmp="${esc(f.with.filter(w => apps[w]).join(','))}" title="এই আবেদন আর মিলে যাওয়া আবেদন পাশাপাশি — নতুন ট্যাবে">⚖ মিলিয়ে দেখুন</button>` : ''}${f.field ? '<span class="tag">সরেজমিন</span>' : ''}</div>${f.fix ? `<div class="fix">${esc(f.fix)}</div>` : ''}</div></div>`).join('')}</div>`).join('')}</div>`
           : '<p class="clean">✔ কোনো অসঙ্গতি পাওয়া যায়নি।</p>'}
       </div>
       <div class="card"><h2>আবেদন ও কার্যক্রম</h2>${kv({...(S.top || {}), ...(S.program || {}), 'পিডিএফ প্রস্তুতির সময়': (a.prepText || '').replace(/^.*?:\s*/, '')})}</div>
@@ -427,6 +427,89 @@ ${P.length ? P.map((f, i) => `<tr><td>${toBn(i + 1)}</td><td><span class="sev s$
   }
   const SECTION_NAMES = {top: 'আবেদন', program: 'কার্যক্রমের তথ্য', personal: 'ব্যক্তিগত তথ্য', perm: 'স্থায়ী ঠিকানা', coll: 'তথ্য সংগ্রহের ঠিকানা',
     bank: 'ব্যাংক / এমএফএস', pmt: 'পিএমটি তথ্য', extra: 'অতিরিক্ত ভাতার তথ্য', entry: 'এন্ট্রি ব্যবহারকারী', nominee: 'নমিনি'};
+  // ───────── ⚖ মিলিয়ে দেখুন: this application and the ones it matches, side by side, in a new tab ─────────
+  // equal values (what makes them match) are marked yellow, so the same person / number / household shows at a glance
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-cmp]');
+    if (!b || !selected) return;
+    e.preventDefault();
+    openCompare([selected, ...b.dataset.cmp.split(',').filter(Boolean)]);
+  });
+  function openCompare(ids) {
+    const A = ids.map(id => apps[id] && apps[id].app).filter(Boolean);
+    if (A.length < 2) return status('মিলে যাওয়া আবেদনটি এই ব্রাউজারে চেক করা নেই — আগে সেটি চেক করুন।', true);
+    const en = s => String(s ?? '').replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+    const norm = v => en(v).replace(/\s+/g, ' ').trim().toLowerCase();
+    const dob = d => d && d.valid ? toBn(`${String(d.d).padStart(2, '0')}-${String(d.m + 1).padStart(2, '0')}-${d.y}`) : '';
+    const spouse = a => { const m = (a.members || []).find(x => /স্বামী|স্ত্রী/.test(x.rel || '')); return m ? m.nameBn || m.nameEn : ''; };
+    const place = p => p ? [p.village, p.ward != null ? 'ওয়ার্ড ' + toBn(p.ward) : '', p.union].filter(Boolean).join(', ') : '';
+    const rows = [
+      ['আবেদনের তারিখ', a => a.appDateText || ''],
+      ['নাম', a => a.applicant.nameBn], ['নাম (ইংরেজি)', a => a.applicant.nameEn],
+      ['পিতা', a => a.applicant.fatherBn], ['মাতা', a => a.applicant.motherBn], ['স্বামী/স্ত্রী', spouse],
+      ['এনআইডি', a => a.applicant.nid], ['জন্ম তারিখ', a => dob(a.applicant.dob)], ['মোবাইল', a => en(a.applicant.mobile)],
+      ['স্থায়ী ঠিকানা', a => place(a.perm) + (a.perm && a.perm.address ? ' — ' + a.perm.address : '')],
+      ['তথ্য সংগ্রহের ঠিকানা', a => place(a.coll)],
+      ['তথ্যসংগ্রাহক', a => a.entry && a.entry.name],
+      ['ব্যাংক হিসাব', a => a.bank ? ((a.bank.bank || '') + ' ' + en(a.bank.accNo || '')).trim() : ''],
+      ['সদস্য সংখ্যা', a => toBn((a.members || []).length)],
+      ['ঘর (দেয়াল / ছাদ / মেঝে)', a => [a.pmt.wall, a.pmt.roof, a.pmt.floor].filter(Boolean).join(' / ')],
+      ['জমি', a => a.pmt.land], ['পানি / টয়লেট', a => [a.pmt.water, a.pmt.toilet].filter(Boolean).join(' / ')],
+      ['সম্পদ', a => (a.pmt.assets || []).join(', ')],
+      ['টাকা ব্যবহার', a => ((a.money && a.money.rows) || []).map(r => r.what + ' ' + toBn(r.amt)).join(', ')],
+    ];
+    const cell = (vals, i) => {
+      const v = vals[i] || '';
+      const same = v && vals.filter(x => x && norm(x) === norm(v)).length > 1;
+      return `<td class="${same ? 'same' : ''}">${esc(v) || '<span class="na">—</span>'}</td>`;
+    };
+    const photo = a => { const p = a.photos && a.photos.photo; return p ? `<img src="${esc(p)}" alt="আবেদনকারীর ছবি">` : ''; };
+    // every member of every application; numbers / names found in another application are marked
+    const allIds = A.map(a => new Set([a.applicant.nid, ...(a.members || []).map(m => m.idNo)].filter(Boolean)));
+    const allNames = A.map(a => new Set((a.members || []).map(m => norm(m.nameBn || m.nameEn)).filter(Boolean)));
+    const elsewhere = (i, sets, v) => !!v && sets.some((st, j) => j !== i && st.has(v));
+    const members = A.map((a, i) => `<td class="mem"><table>${(a.members || []).map(m => {
+      const idHit = elsewhere(i, allIds, m.idNo), nmHit = elsewhere(i, allNames, norm(m.nameBn || m.nameEn));
+      return `<tr><td class="${nmHit ? 'same' : ''}">${esc(m.nameBn || m.nameEn)}<div class="sm">${esc(m.rel || '')}${m.age != null ? ' · ' + toBn(m.age) + ' বছর' : ''}</div></td>` +
+        `<td class="${idHit ? 'same' : ''}">${esc(en(m.idNo))}<div class="sm">${dob(m.dob)}</div></td></tr>`;
+    }).join('')}</table></td>`).join('');
+    const body = rows.map(([label, fn]) => {
+      const vals = A.map(a => { try { return String(fn(a) ?? ''); } catch (e) { return ''; } });
+      return `<tr><th>${label}</th>${vals.map((v, i) => cell(vals, i)).join('')}</tr>`;
+    }).join('');
+    const css = `body{margin:0;font:15px/1.5 "Noto Sans Bengali","Nirmala UI",system-ui,sans-serif;color:#16233a;background:#f5f7fb}
+header{background:#14365f;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header b{font-size:18px} header span{opacity:.85;font-size:14px}
+header button{margin-left:auto;font:inherit;border:0;border-radius:8px;padding:5px 14px;cursor:pointer}
+.wrap{padding:12px;overflow-x:auto}
+table.cmp{border-collapse:collapse;background:#fff;min-width:100%;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.cmp th,.cmp td{border:1px solid #dfe5ee;padding:6px 9px;vertical-align:top;text-align:left}
+.cmp th{background:#eef3fa;width:150px;font-weight:600} .cmp thead th{background:#14365f;color:#fff;text-align:center}
+.same{background:#fff3b0} .na{color:#9aa7b8} .sm{font-size:12px;color:#5b6b82} img{height:110px;border-radius:6px}
+td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{border:0;border-bottom:1px solid #eef1f6;padding:5px 8px}
+.legend{margin:8px 0 0;font-size:13px;color:#5b6b82} .legend i{background:#fff3b0;padding:0 6px;font-style:normal}
+@media print{header button{display:none}}
+@media (prefers-color-scheme:dark){body{background:#0f172a;color:#e6edf7}.cmp{background:#16213a}.cmp th{background:#1d2b47}.cmp th,.cmp td{border-color:#26344f}.same{background:#5c4b00;color:#fff}}`;
+    const html = `<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>মিলিয়ে দেখা — ${A.map(a => toBn(a.id)).join(' ↔ ')}</title><style>${css}</style></head><body>
+<header><b>⚖ মিলিয়ে দেখা</b><span>${A.map(a => esc(a.applicant.nameBn || '') + ' (' + toBn(a.id) + ')').join(' ↔ ')}</span><button onclick="print()">🖨 প্রিন্ট</button></header>
+<div class="wrap"><table class="cmp"><thead><tr><th></th>${A.map(a => `<th>${toBn(a.id)}</th>`).join('')}</tr></thead><tbody>
+<tr><th>ছবি</th>${A.map(a => `<td>${photo(a)}</td>`).join('')}</tr>${body}
+<tr><th>সদস্য<div class="sm">নাম · সম্পর্ক · বয়স / নম্বর · জন্ম</div></th>${members}</tr>
+</tbody></table><p class="legend"><i>হলুদ</i> = দুই আবেদনে হুবহু এক (নাম, নম্বর, মোবাইল, ঠিকানা…) — একই খানা দুবার কি না, নাকি আলাদা খানা, সরেজমিনে দেখুন।</p></div></body></html>`;
+    // FC Browser (Android app) has no second tab: show it in place of খানা নিরীক্ষা, with a way back
+    const w = (window.FCApp || (window.parent && window.parent.FCApp)) ? null : window.open('', 'dh-compare-' + ids.join('-'));
+    if (!w) {
+      const box = document.createElement('div');
+      box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#fff;overflow:auto';
+      box.innerHTML = '<button type="button" style="position:sticky;top:0;margin:8px;padding:6px 14px;font:inherit">✕ ফিরে যান</button><iframe style="width:100%;height:calc(100% - 50px);border:0"></iframe>';
+      box.querySelector('button').onclick = () => box.remove();
+      document.body.appendChild(box);
+      box.querySelector('iframe').srcdoc = html;
+      return;
+    }
+    w.document.open(); w.document.write(html); w.document.close(); w.focus();
+  }
   const problemsOf = id => allFlags(id).filter(f => f.w > 0 && !NOT_DATA.has(f.code)).map(f => ({lvl: f.w >= 3 ? 'bad' : 'warn', t: f.msg, fix: f.fix}));
   const commentText = id => problemsOf(id).map(p => `✖ ${p.t}` + (p.fix ? `\n✔ ${p.fix}` : '')).join('\n\n');
   function sendVerify(id) {
