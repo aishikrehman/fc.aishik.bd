@@ -71,6 +71,14 @@
       await load('newtab.js');
       await load('content.js');
       ensureAudit();
+      // On a phone/tab a reload switches the helper off (Chrome there runs no add-ons), so avoid accidental reloads:
+      // no pull-down-to-refresh, and a warning before leaving while a check is still running
+      document.documentElement.style.overscrollBehaviorY = 'contain';
+      document.body.style.overscrollBehaviorY = 'contain';
+      window.addEventListener('beforeunload', e => {
+        const b = document.getElementById('dh-batch');
+        if (b && /চেক হচ্ছে/.test(b.textContent)) { e.preventDefault(); e.returnValue = ''; }
+      });
       // a button to open খানা নিরীক্ষা (the extension has its toolbar icon for this)
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = '🧾 খানা নিরীক্ষা';
