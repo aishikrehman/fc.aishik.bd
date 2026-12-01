@@ -33,10 +33,11 @@
   const cur = () => q.items[q.i];
 
   // ── names: titles and spelling differences do not count ──
-  const TITLES = /^(মোছাঃ|মোসাঃ|মোসাম্মৎ|মোছাম্মৎ|মোঃ|মোহাম্মদ|মুহাম্মদ|মৃত|মরহুম|md\.?|mohammad|muhammad|mst\.?|mosammat|late)\s+/i;
+  // titles, after punctuation and the visarga (ঃ) became spaces: মোছাঃ = মোছা: = মোছা, মোঃ = মো, Md. = Md, Mst. = Mst
+  const TITLES = /^(মোছাম্মৎ|মোসাম্মৎ|মোসাম্মাৎ|মোছা|মোসা|মোহাম্মদ|মুহাম্মদ|মোহাম্মাদ|মো|মৃত|মরহুম|শ্রীমতী|শ্রী|md|mohammad|muhammad|mohammed|mst|mosammat|most|late|sri)\s+/i;
   const normName = s => {
     let t = en(s).toLowerCase().normalize('NFC').replace(/[ড়]/g, 'ড়').replace(/[ঢ়]/g, 'ঢ়').replace(/[য়]/g, 'য়');
-    t = t.replace(/[.,:;()\-_'"`]/g, ' ').replace(/\s+/g, ' ').trim();
+    t = t.replace(/[.,:;()\-_'"`ঃ]/g, ' ').replace(/\s+/g, ' ').trim();
     for (let k = 0; k < 3; k++) t = t.replace(TITLES, '');
     return t.replace(/\s+/g, '');
   };
