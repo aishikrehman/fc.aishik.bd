@@ -3207,42 +3207,7 @@ draw();
     if (m.type === 'attributes') return t.classList.contains('v-dialog') || t.classList.contains('v-window-item') || t.classList.contains('v-select');
     return [...m.addedNodes, ...m.removedNodes].some(n => !isNoise(n));
   };
-  // ── no emoji pictures in the helper: the site's own line icons (Material Design Icons, already on the page) ──
-  // Pictures in text become <i class="mdi …">; in tooltips, labels and dropdown items (which cannot hold icons) they are
-  // simply left out. ✔ / ✖ stay: they are marks, not pictures.
-  const ICONS = {'🧾': 'clipboard-check-outline', '📋': 'clipboard-text-outline', '🏷': 'tag-outline', '📅': 'calendar-blank-outline',
-    '🔎': 'magnify', '⚙': 'cog-outline', '⬇': 'download', '📝': 'note-edit-outline', '👤': 'account', '👪': 'account-group',
-    '🔒': 'lock', '🔓': 'lock-open-variant-outline', '🙈': 'eye-off-outline', '🖨': 'printer', '🔁': 'refresh', '📞': 'phone',
-    '✅': 'check-circle', '⏳': 'timer-sand', '⚠': 'alert-outline', '📄': 'file-document-outline', '💬': 'comment-outline',
-    '🖥': 'monitor', '✎': 'pencil', '📂': 'folder-open-outline', '🗑': 'delete-outline', '⚖': 'scale-balance', '🏠': 'home-outline'};
-  const ICON_RE = new RegExp('(' + Object.keys(ICONS).join('|') + ')\uFE0F?', 'g');
-  const HELPER = '[id^="dh-"],td.dh-kncol,td.dh-idcell,.dh-kn,.dh-tags';
-  function iconize(root) {
-    const els = [root, ...root.querySelectorAll('[title],[aria-label],[placeholder]')];
-    els.forEach(el => ['title', 'aria-label', 'placeholder'].forEach(a => {
-      const v = el.getAttribute && el.getAttribute(a);
-      if (v && ICON_RE.test(v)) { ICON_RE.lastIndex = 0; el.setAttribute(a, v.replace(ICON_RE, '').replace(/^\s+/, '').replace(/\s{2,}/g, ' ')); }
-      ICON_RE.lastIndex = 0;
-    }));
-    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), hits = [];
-    for (let n = w.nextNode(); n; n = w.nextNode()) { ICON_RE.lastIndex = 0; if (ICON_RE.test(n.data)) hits.push(n); }
-    hits.forEach(n => {
-      const p = n.parentNode; if (!p) return;
-      if (p.closest('option,select,textarea,script,style,title')) { n.data = n.data.replace(ICON_RE, '').replace(/^\s+/, ''); return; }
-      const f = document.createDocumentFragment(); let last = 0; ICON_RE.lastIndex = 0;
-      for (let m; (m = ICON_RE.exec(n.data));) {
-        if (m.index > last) f.append(n.data.slice(last, m.index));
-        const i = document.createElement('i'); i.className = 'mdi mdi-' + ICONS[m[1]] + ' dh-ic'; i.setAttribute('aria-hidden', 'true');
-        f.append(i); last = m.index + m[0].length;
-      }
-      if (last < n.data.length) f.append(n.data.slice(last));
-      p.replaceChild(f, n);
-    });
-  }
-  let icT = 0;
-  const iconSoon = () => { if (icT) return; icT = setTimeout(() => { icT = 0; document.querySelectorAll(HELPER).forEach(el => { if (!el.parentElement || !el.parentElement.closest(HELPER)) iconize(el); }); }, 60); };
-  new MutationObserver(iconSoon).observe(document.documentElement, {childList: true, subtree: true, characterData: true});
-  iconSoon();
+  // (emoji pictures → the site's line icons: khana/icons.js)
   obs = new MutationObserver(muts => {
     if (preparing || !muts.some(matters)) return;
     clearTimeout(timer); timer = setTimeout(apply, 300);

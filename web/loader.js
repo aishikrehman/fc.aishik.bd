@@ -218,6 +218,7 @@
       css('styles.css');
       await load('newtab.js');
       await load('content.js');
+      await load('khana/icons.js');                        // emoji pictures → the site's line icons
       await load('khana/sync.js');                         // notes and check summaries follow your fc.bhata account to every device
       ensureAudit();
       // On a phone/tab a reload switches the helper off (Chrome there runs no add-ons), so avoid accidental reloads:
