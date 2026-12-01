@@ -9,11 +9,13 @@
   }
   const auto = !!(window.__DH_AUTO || (document.currentScript && document.currentScript.dataset.auto));
   if (!auto && document.documentElement.dataset.dhHelper === 'ext') { alert('DSS Helper এক্সটেনশন এই ব্রাউজারে আগেই চালু আছে — বুকমার্ক লাগবে না।'); return; }
-  if (window.__dhWeb) { window.__dhWeb.toast('DSS Helper আগেই চালু আছে।'); return; }
+  if (window.__dhWeb) { if (!auto && document.body) window.__dhWeb.toast('DSS Helper আগেই চালু আছে।'); return; }
   const me = document.currentScript && document.currentScript.src;
   const BASE = window.__DH_BASE = (me ? me.replace(/web\/loader\.js.*$/, '') : 'https://fc.aishik.bd/');
-  const V = window.__DH_VER = '5.26';
-  const bust = '?v=' + V;
+  let V = window.__DH_VER = '5.27';
+  // every file of one version: web/version.json (changed by every publish, never cached) names it, so a new version
+  // runs on the very next page load everywhere — extension, bookmark, userscript and the FC Browser app
+  let bust = '?v=' + V + '.' + Math.floor(Date.now() / 600000);
 
   const toast = t => {
     const d = document.createElement('div');
@@ -57,15 +59,20 @@
   }
   async function reloadAudit() { if (!frame) return ensureAudit(); html = null; frame.srcdoc = await auditHtml(); }
   window.__dhWeb = {ensureAudit, showAudit, reloadAudit, toast};
+  // the extension's toolbar button
+  window.addEventListener('message', e => { if (e.source === window && e.data && e.data.dhShowAudit) showAudit(); });
 
   (async () => {
     try {
-      const early = document.readyState === 'loading';      // userscript at page start
+      if (/^https?:/.test(BASE)) {
+        try { const v = await (await fetch(BASE + 'web/version.json?t=' + Date.now(), {cache: 'no-store'})).json(); if (v && v.v) { V = window.__DH_VER = String(v.v); bust = '?v=' + encodeURIComponent(V); } } catch (e) { /* keep the time-based one */ }
+      }
+      const listSeen = () => performance.getEntriesByType('resource').some(e => /\/family-card\/applications\/[a-z-]+\?/.test(e.name));
       await load('web/shim.js');
-      await load('khana/hook.js');                           // early enough to see the list's very first request
+      const missed = listSeen();                              // the table asked for its rows before the helper was here
+      await load('khana/hook.js');
       if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, {once: true}));
-      if (auto) await new Promise(r => setTimeout(r, 1200));  // an installed extension shows itself by then: it stays in charge
-      if (document.documentElement.dataset.dhHelper === 'ext') return;
+      if (document.documentElement.dataset.dhHelper === 'ext') return;   // an old (pre-5.27) extension copy is running
       if (!auto) toast('DSS Helper চালু হচ্ছে…');
       css('styles.css');
       await load('newtab.js');
@@ -87,7 +94,7 @@
       b.onclick = () => showAudit();
       document.body.appendChild(b);
       // the helper learns the list (and the login headers) from the table's next request: ask the table once more
-      if (!early) setTimeout(() => { const s = [...document.querySelectorAll('button')].find(x => /অনুসন্ধান/.test(x.textContent)); if (s) s.click(); }, 600);
+      if (!auto || missed) setTimeout(() => { const s = [...document.querySelectorAll('button')].find(x => /অনুসন্ধান/.test(x.textContent)); if (s) s.click(); }, 600);
       if (!auto) toast('✔ DSS Helper চালু হয়েছে');
     } catch (e) {
       if (document.body) toast('DSS Helper চালু করা যায়নি: ' + e.message);

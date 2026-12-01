@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
     static final String INJECT =
         "(function(){if(window.__dhInj)return;window.__dhInj=1;window.__DH_AUTO=true;window.__DH_APP=true;" +
         "var s=document.createElement('script');s.dataset.auto='1';" +
-        "s.src='https://fc.aishik.bd/web/loader.js?t='+Math.floor(Date.now()/3600000);" +
+        "s.src='https://fc.aishik.bd/web/loader.js?t='+Date.now();" +
         "(document.head||document.documentElement).appendChild(s);})();";
 
     WebView web;

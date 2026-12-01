@@ -17,6 +17,6 @@
   window.__DH_AUTO = true;
   var s = document.createElement('script');
   s.dataset.auto = '1';
-  s.src = 'https://fc.aishik.bd/web/loader.js?t=' + Math.floor(Date.now() / 3600000);   // fresh at least every hour
+  s.src = 'https://fc.aishik.bd/web/loader.js?t=' + Date.now();   // always the newest
   (document.head || document.documentElement).appendChild(s);
 })();

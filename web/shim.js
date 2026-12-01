@@ -94,8 +94,9 @@
         return {ok: true};
       }
       case 'knReloadAudit': D.reloadAudit(); return {ok: true};
-      case 'openTabs': (msg.urls || []).filter(u => /^https:\/\/everify\.bdris\.gov\.bd\//.test(u)).slice(0, 10).forEach(u => window.open(u, '_blank')); return {ok: true};
-      case 'knBatchTab': window.open(msg.url, '_blank'); return {ok: true};
+      case 'openTabs': if (document.documentElement.dataset.dhExt) { window.postMessage({dhExtMsg: msg}, location.origin); return {ok: true}; }   // the extension opens them all
+        (msg.urls || []).filter(u => /^https:\/\/everify\.bdris\.gov\.bd\//.test(u)).slice(0, 10).forEach(u => window.open(u, '_blank')); return {ok: true};
+      case 'knBatchTab': if (document.documentElement.dataset.dhExt) window.postMessage({dhExtMsg: msg}, location.origin); else window.open(msg.url, '_blank'); return {ok: true};
       case 'focusMe': case 'closeMe': return {ok: true};
       default: {
         // knVerify / knFetchBlob: in the extension these go to the fc.bhata.gov.bd tabs — here that is this page
@@ -115,6 +116,30 @@
     if (isTop && d.dhRt) { const r = await handle(d.dhRt.msg); e.source.postMessage({dhRtReply: {id: d.dhRt.id, r}}, location.origin); }
     if (!isTop && d.dhRtReply && waiting.has(d.dhRtReply.id)) { waiting.get(d.dhRtReply.id)(d.dhRtReply.r); waiting.delete(d.dhRtReply.id); }
   });
+  // ───────── one-time move from extension versions before 5.27 (their results lived in the extension's own store) ─────────
+  // newest wins per application (by .at); anything this store already has and the old one lacks stays
+  if (isTop) {
+    window.addEventListener('message', async e => {
+      if (e.source !== window || !e.data || !e.data.dhMigrate) return;
+      try {
+        const old = e.data.dhMigrate, have = await readSome(Object.keys(old)), put = {};
+        const isMap = v => v && typeof v === 'object' && !Array.isArray(v);
+        Object.entries(old).forEach(([k, v]) => {
+          const h = have[k];
+          if (h === undefined) { put[k] = v; return; }
+          if (isMap(v) && isMap(h) && /^kn_(apps|index|notes|done|sync_tomb)$/.test(k)) {
+            const m = {...v};
+            Object.entries(h).forEach(([id, x]) => { const y = m[id]; if (!y || !isMap(x) || !isMap(y) || (x.at || 0) >= (y.at || 0)) m[id] = x; });
+            put[k] = m;
+          }
+        });
+        if (Object.keys(put).length) await local.set(put);
+        window.postMessage({dhMigrated: {ok: true, keys: Object.keys(put).length}}, location.origin);
+      } catch (err) { window.postMessage({dhMigrated: {ok: false, error: String(err)}}, location.origin); }
+    });
+    window.postMessage({dhShimReady: true}, location.origin);
+  }
+
   chrome.runtime = {
     id: 'fc-aishik-web',
     lastError: undefined,

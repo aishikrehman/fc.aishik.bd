@@ -54,7 +54,14 @@ async function openAudit(focus, id) {
   await tabCreate({url, active: !!focus});
 }
 
-chrome.action.onClicked.addListener(() => { openAudit(true); });
+// toolbar button: খানা নিরীক্ষা now opens over the fc.bhata.gov.bd page itself (same as on the tab/phone);
+// on any other page it opens fc.bhata.gov.bd
+chrome.action.onClicked.addListener(async tab => {
+  if (tab && /^https:\/\/fc\.bhata\.gov\.bd\//.test(tab.url || '')) { try { await chrome.tabs.sendMessage(tab.id, {type: 'dhShowAudit'}); return; } catch (e) { /* not ready */ } }
+  const t = ((await safe(() => chrome.tabs.query({url: FC}))) || [])[0];
+  if (t) { await tabUpdate(t.id, {active: true}); await winFocus(t.windowId); try { await chrome.tabs.sendMessage(t.id, {type: 'dhShowAudit'}); } catch (e) { /* ignore */ } }
+  else tabCreate({url: 'https://fc.bhata.gov.bd/', active: true});
+});
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg) return;
