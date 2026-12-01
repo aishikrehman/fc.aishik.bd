@@ -7,28 +7,8 @@
   const H = document.documentElement;
   if (H.dataset.dhExt) return;
   H.dataset.dhExt = '1';
-  const REMOTE = 'https://fc.aishik.bd/';
-  const LOCAL = chrome.runtime.getURL('');
-  let started = false, tries = 0;
-  function start(base, why) {
-    if (started) return;
-    started = true;
-    const s = document.createElement('script');
-    s.dataset.auto = '1';
-    s.dataset.ext = '1';
-    if (why) s.dataset.why = why;
-    s.src = base + 'web/loader.js?t=' + Date.now();
-    // fc.aishik.bd did not answer: try once more a moment later, then use the copy inside the extension
-    s.onerror = () => {
-      if (base !== REMOTE) return;
-      started = false; s.remove();
-      if (++tries < 2) setTimeout(() => start(REMOTE, 'retry'), 1500);
-      else start(LOCAL, 'offline');
-    };
-    (document.head || H).appendChild(s);
-  }
-  // the newest code first; the built-in copy if fc.aishik.bd cannot be reached
-  start(REMOTE);
+  // the page part (launch-main.js) adds the helper; it falls back to the copy inside the extension, found here
+  H.dataset.dhExtBase = chrome.runtime.getURL('');
 
   // ── page → extension (only what needs the extension) ──
   window.addEventListener('message', e => {

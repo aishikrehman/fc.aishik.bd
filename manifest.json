@@ -1,20 +1,65 @@
 {
   "manifest_version": 3,
   "name": "DSS-MIS Helper",
-  "version": "5.27",
+  "version": "5.28",
   "description": "ফ্যামিলি কার্ড (fc.bhata.gov.bd) সহায়ক — প্রতিবার fc.aishik.bd থেকে সর্বশেষ কোড চালায় (রিলোড লাগে না); না পেলে নিজের কপি।",
-  "permissions": ["storage", "unlimitedStorage"],
-  "host_permissions": ["https://fc.bhata.gov.bd/*"],
-  "background": { "service_worker": "bg.js" },
-  "action": { "default_title": "খানা নিরীক্ষা খুলুন" },
+  "permissions": [
+    "storage",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "https://fc.bhata.gov.bd/*"
+  ],
+  "background": {
+    "service_worker": "bg.js"
+  },
+  "action": {
+    "default_title": "খানা নিরীক্ষা খুলুন"
+  },
   "content_scripts": [
-    { "matches": ["https://fc.bhata.gov.bd/*"], "js": ["launch.js"], "run_at": "document_start" },
-    { "matches": ["https://everify.bdris.gov.bd/*"], "js": ["everify.js"], "run_at": "document_idle" }
+    {
+      "matches": [
+        "https://fc.bhata.gov.bd/*"
+      ],
+      "js": [
+        "launch.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://fc.bhata.gov.bd/*"
+      ],
+      "js": [
+        "launch-main.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://everify.bdris.gov.bd/*"
+      ],
+      "js": [
+        "everify.js"
+      ],
+      "run_at": "document_idle"
+    }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["web/*", "khana/*", "khana/fonts/*", "lib/*", "content.js", "newtab.js", "styles.css"],
-      "matches": ["https://fc.bhata.gov.bd/*"]
+      "resources": [
+        "web/*",
+        "khana/*",
+        "khana/fonts/*",
+        "lib/*",
+        "content.js",
+        "newtab.js",
+        "styles.css"
+      ],
+      "matches": [
+        "https://fc.bhata.gov.bd/*"
+      ]
     }
   ]
 }
