@@ -579,3 +579,7 @@ tr.dh-isrej td.dh-idcell,tr.dh-isrej td.dh-kncol{background:#fdf0f0}tr.dh-isedit
 
 /* columns the user does not need (সুপারভাইজার) */
 .v-data-table.dh-dt .dh-hidecol{display:none!important}
+
+/* several reasons: one under another, long names wrap inside the cell */
+.dh-tags{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.dh-tags .dh-tag{display:block;margin:0;white-space:normal;max-width:100%;line-height:1.4}
