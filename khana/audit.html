@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>খানা নিরীক্ষা</title>
+<link rel="stylesheet" href="audit.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">🏠</span><div><h1>খানা নিরীক্ষা</h1><p>ফ্যামিলি কার্ড আবেদনপত্র — পুরো পিডিএফ যাচাই</p></div></div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="apps" aria-selected="true">আবেদন <span id="n-apps" class="pill">০</span></button>
+    <button role="tab" data-tab="batch" aria-selected="false">ব্যাচ ও ওয়ার্ড</button>
+    <button role="tab" data-tab="rules" aria-selected="false">নিয়ম</button>
+    <button role="tab" data-tab="settings" aria-selected="false">সেটিংস</button>
+  </nav>
+  <div class="tools">
+    <label class="btn primary" title="এক বা একাধিক আবেদনপত্র পিডিএফ বেছে নিন">📂 পিডিএফ যোগ<input id="file" type="file" accept="application/pdf,.pdf" multiple hidden></label>
+    <form id="blob-form" class="blob" title="ব্রাউজারে খোলা blob:https://fc.bhata.gov.bd/… লিংকটি বসান — যে ট্যাবে পিডিএফটি তৈরি হয়েছে সেটি খোলা থাকতে হবে">
+      <input id="blob" type="text" placeholder="blob:https://fc.bhata.gov.bd/… লিংক" aria-label="ব্লব লিংক">
+      <button class="btn" type="submit">যাচাই</button>
+    </form>
+    <button id="export" class="btn" type="button">⬇ এক্সেল</button>
+  </div>
+</header>
+
+<div id="status" class="status" role="status" aria-live="polite"></div>
+
+<main>
+  <section id="tab-apps" class="tab on">
+    <aside class="list">
+      <div class="list-tools">
+        <input id="q" type="search" placeholder="🔎 নাম, আইডি, মোবাইল, গ্রাম" aria-label="খুঁজুন">
+        <select id="f-sev" aria-label="তীব্রতা দিয়ে ছাঁকুন">
+          <option value="">সব আবেদন</option>
+          <option value="গুরুতর">গুরুতর আছে</option>
+          <option value="উচ্চ">উচ্চ বা বেশি</option>
+          <option value="clean">কোনো সমস্যা নেই</option>
+        </select>
+        <select id="f-sort" aria-label="সাজান">
+          <option value="new">নতুন আগে</option>
+          <option value="score">ঝুঁকি বেশি আগে</option>
+          <option value="ward">ওয়ার্ড অনুযায়ী</option>
+        </select>
+        <button id="del-all" class="btn danger small wide" type="button" title="এই ব্রাউজারে রাখা সব যাচাই-ফলাফল মুছে ফেলুন (সাইটের আবেদনের কিছু হবে না)">🗑 সব মুছুন</button>
+      </div>
+      <ol id="items" class="items"></ol>
+    </aside>
+    <article id="detail" class="detail"></article>
+  </section>
+
+  <section id="tab-batch" class="tab">
+    <div id="batch" class="batch"></div>
+  </section>
+
+  <section id="tab-rules" class="tab">
+    <div id="rules" class="batch"></div>
+  </section>
+
+  <section id="tab-settings" class="tab">
+    <form id="settings" class="settings">
+      <h2>আপনার নির্ধারিত শর্ত</h2>
+      <div class="grid">
+        <label>মোট ব্যয় (টাকা, সর্বদা)<input name="totalSpend" type="number" min="0" step="1"></label>
+        <label>অনুমোদিত ওয়ার্ড (ফাঁকা = সব ওয়ার্ড)<input name="allowedWards" type="text" placeholder="সব ওয়ার্ড"></label>
+        <label>অনুমোদিত পোস্ট কোড<input name="postCodes" type="text"></label>
+        <label>ইউনিয়ন (গ্রাম-তালিকা এর জন্য)<input name="union" type="text"></label>
+      </div>
+      <label class="wide">তথ্যসংগ্রাহক ও তাঁর ওয়ার্ড — প্রতি লাইনে "নাম: ওয়ার্ড, ওয়ার্ড" (নাম পিডিএফের "এন্ট্রি ব্যবহারকারীর নাম"-এর সাথে মেলানো হয়; ওয়ার্ড না দিলে সেই তথ্যসংগ্রাহকের আবেদনে এই নিয়ম চলে না)
+        <textarea name="collectorWards" rows="8"></textarea></label>
+      <label class="wide">গ্রাম ও ওয়ার্ড — প্রতি লাইনে "ওয়ার্ড: গ্রাম, গ্রাম…" (বানান এদিক-সেদিক হলেও শব্দ মিলিয়ে ধরা হয়, বাংলা বা ইংরেজিতে)
+        <textarea name="villages" rows="10"></textarea></label>
+      <h2>সীমা</h2>
+      <div class="grid">
+        <label>রাত শুরু (ঘণ্টা)<input name="nightFrom" type="number" min="0" max="23"></label>
+        <label>রাত শেষ (ঘণ্টা)<input name="nightTo" type="number" min="0" max="23"></label>
+        <label>ব্যাচ-জানালা (মিনিট)<input name="batchWindowMin" type="number" min="1"></label>
+        <label>হুবহু উত্তরের মিল (%)<input name="sameAnswersPct" type="number" min="50" max="100"></label>
+      </div>
+      <h2>আচরণ</h2>
+      <div class="grid"><label>একসাথে কতটি চেক — প্রিভিউ ট্যাবে (১–২০)<input name="parallel" type="number" min="1" max="20"></label><label>একসাথে কতটি পিডিএফ আনা — দ্রুত পথে (১–১০০; বেশি হলে সাইট ধীর হতে পারে)<input name="fastParallel" type="number" min="1" max="100"></label></div>
+      <label class="chk"><input name="autoOpen" type="checkbox"> সাইটে পিডিএফ খুললেই এই পাতা সামনে আনুন</label>
+      <div class="row">
+        <button class="btn primary" type="submit">সংরক্ষণ ও সব আবার যাচাই</button>
+        <button id="reset" class="btn" type="button">ডিফল্টে ফেরত</button>
+        <button id="clear" class="btn danger" type="button">সব আবেদন মুছুন</button>
+      </div>
+      <p class="muted">নিয়ম ও তীব্রতা: family_card_rules_master.xlsx ("রুল" শিট) — ফ্ল্যাগ মানে "যাচাই দরকার", জালিয়াতি নয়। সব কাজ এই কম্পিউটারেই হয়; কোনো তথ্য বাইরে পাঠানো হয় না।</p>
+    </form>
+  </section>
+</main>
+
+<div id="drop" class="drop" hidden><div>পিডিএফ এখানে ছাড়ুন</div></div>
+
+<script src="../lib/pdf.min.js"></script>
+<script src="pua.js"></script>
+<script src="bnfix.js"></script>
+<script src="parse.js"></script>
+<script src="json.js"></script>
+<script src="rules.js"></script>
+<script src="catalog.js"></script>
+<script src="audit.js"></script>
+</body>
+</html>

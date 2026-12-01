@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "DSS-MIS Helper",
+  "version": "5.24",
+  "description": "ফ্যামিলি কার্ড (fc.bhata.gov.bd) সহায়ক: তালিকা, রিপোর্ট ও খানা নিরীক্ষা — পুরো আবেদনপত্র পিডিএফ সরাসরি যাচাই।",
+  "permissions": ["storage", "unlimitedStorage"],
+  "host_permissions": ["https://familycard-api.bhata.gov.bd/*"],
+  "background": { "service_worker": "bg.js" },
+  "action": { "default_title": "খানা নিরীক্ষা খুলুন" },
+  "content_scripts": [
+    { "matches": ["https://fc.bhata.gov.bd/*"], "js": ["khana/hook.js"], "world": "MAIN", "run_at": "document_start" },
+    { "matches": ["https://fc.bhata.gov.bd/*"], "js": ["content.js"], "css": ["styles.css"], "run_at": "document_idle" },
+    { "matches": ["https://fc.bhata.gov.bd/*"], "js": ["khana/capture.js"], "run_at": "document_idle" },
+    { "matches": ["https://fc.bhata.gov.bd/*"], "js": ["newtab.js"], "world": "MAIN", "run_at": "document_idle" },
+    { "matches": ["https://everify.bdris.gov.bd/*"], "js": ["everify.js"], "run_at": "document_idle" }
+  ]
+}

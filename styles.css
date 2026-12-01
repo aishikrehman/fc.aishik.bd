@@ -1,0 +1,541 @@
+/* Purno (installed) for Bangla next to Arial, scaled up 130% — its letters are drawn about ¾ the size of Arial's */
+@font-face{font-family:"DH Purno";src:local("Purno Regular"),local("Purno"),local("BCC Purno Regular");font-weight:400 500;size-adjust:130%;unicode-range:U+0980-09FF,U+200C-200D,U+25CC}
+@font-face{font-family:"DH Purno";src:local("Purno Bold"),local("BCC Purno Bold");font-weight:600 900;size-adjust:130%;unicode-range:U+0980-09FF,U+200C-200D,U+25CC}
+/* ===================================================================
+   DSS-MIS Helper — one calm, compact look for the whole Family Card site
+   =================================================================== */
+:root{
+  --dh-pri:#2563eb; --dh-pri-d:#1d4ed8; --dh-pri-soft:#eff4ff;
+  --dh-bg:#f5f6f8; --dh-card:#fff; --dh-line:#e6e8ec; --dh-line2:#f0f1f4;
+  --dh-text:#1f2430; --dh-muted:#6b7280; --dh-faint:#9aa1ac;
+  --dh-ok:#15803d; --dh-ok-soft:#ecfdf3; --dh-bad:#dc2626; --dh-bad-soft:#fef2f2;
+  --dh-mid:#b45309; --dh-mid-soft:#fffbeb;
+  --dh-r:10px;
+  --dh-font:"Segoe UI","Nirmala UI","Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif;
+}
+tr[hidden],#dh-panel [hidden],#dh-reasons[hidden]{display:none!important}
+.dh-hide{display:none!important}
+
+/* ---------- site-wide (⚙ → আধুনিক ডিজাইন) ---------- */
+html.dh-theme body,html.dh-theme .v-application{background:var(--dh-bg)!important}
+html.dh-theme .v-application,html.dh-theme .v-application [class*="text-"],html.dh-theme .v-application .v-btn,
+html.dh-theme .v-application input,html.dh-theme .v-application textarea,html.dh-theme .v-application .v-label{font-family:var(--dh-font)!important}
+html.dh-theme .v-btn{text-transform:none!important;letter-spacing:0!important;border-radius:8px!important}
+html.dh-theme .v-card{box-shadow:none!important}
+html.dh-theme .v-dialog{border-radius:14px!important;overflow:hidden}
+html.dh-theme .v-dialog .v-card{border-radius:14px!important}
+
+/* top bar + sidebar: keep the site's colours, just quieter */
+html.dh-theme .family-card-topbar{box-shadow:0 1px 0 rgba(0,0,0,.06)!important}
+html.dh-theme .family-card-nav-list{padding:8px!important}
+html.dh-theme a.family-card-nav-item{min-height:40px!important;border-radius:8px!important;margin-bottom:2px!important}
+html.dh-theme a.family-card-nav-item .v-list-item__title,html.dh-theme a.family-card-nav-item .v-list-item__content{font-size:13px!important;line-height:1.35!important}
+html.dh-theme a.family-card-nav-item:hover{background:rgba(255,255,255,.07)!important}
+.dh-nv{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;background:#ef4444;color:#fff;font:700 10.5px/17px var(--dh-font);vertical-align:middle}
+
+/* main area */
+html.dh-theme .family-card-main{padding:14px 20px 28px!important}
+html.dh-theme .family-card-main>.v-card{border:1px solid var(--dh-line)!important;border-radius:12px!important;background:var(--dh-card)!important}
+html.dh-theme .family-card-page-header{padding:14px 20px 6px!important}
+html.dh-theme .family-card-page-header,html.dh-theme .family-card-page-header *{font-size:16px!important;font-weight:700!important;color:var(--dh-text)!important}
+html.dh-theme .family-card-page-header .v-icon{font-size:20px!important;color:var(--dh-pri)!important}
+html.dh-theme .family-card-main>.v-card>.v-card__text{padding:6px 20px 18px!important}
+
+/* ---------- tables ---------- */
+html.dh-theme .family-card-table-wrap,html.dh-theme .v-data-table{border:1px solid var(--dh-line);border-radius:var(--dh-r)!important;overflow:hidden}
+html.dh-theme .v-data-table>.v-data-table__wrapper{max-height:calc(100vh - 210px);overflow:auto}
+html.dh-theme .v-data-table thead th{position:sticky;top:0;z-index:2;background:#fafbfc!important;color:var(--dh-muted)!important;
+  font:600 12px var(--dh-font)!important;white-space:nowrap;height:40px!important;border-bottom:1px solid var(--dh-line)!important}
+html.dh-theme .v-data-table tbody td{font-size:13.5px!important;padding-top:8px!important;padding-bottom:8px!important;height:auto!important;
+  border-bottom:1px solid var(--dh-line2)!important;color:var(--dh-text)}
+html.dh-theme .v-data-table tbody tr:hover td{background:#f8faff!important}
+html.dh-theme .v-data-table td .font-weight-bold{font-weight:600!important}
+html.dh-theme .v-data-table td .caption{font-size:12px!important;color:var(--dh-faint)!important;line-height:1.35!important}
+/* collector: name only */
+/* NID chip */
+html.dh-theme .v-data-table td .v-chip.v-size--x-small{height:18px!important;font-size:10.5px!important;padding:0 6px!important;background:#eef2f7!important;color:#475569!important}
+/* sortable headers */
+th[data-dh]{cursor:pointer;user-select:none}
+th[data-dh]:hover{color:var(--dh-pri)!important}
+th[data-dh][aria-sort=ascending]::after{content:" ↑"}
+th[data-dh][aria-sort=descending]::after{content:" ↓"}
+/* status: a thin bar on the left + coloured status chip, not a painted row */
+tr.dh-flash td{animation:dhflash 2.4s}
+@keyframes dhflash{0%,60%{background:#fff7d6}}
+/* actions: one row of small buttons, always visible on the right */
+.dh-chk{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--dh-line);background:#fff;
+  color:var(--dh-text);font:600 12.5px var(--dh-font);cursor:pointer;vertical-align:middle}
+.dh-chk:hover{border-color:var(--dh-pri);color:var(--dh-pri)}
+html.dh-theme .v-data-footer{font-size:12px;color:var(--dh-muted);border-top:1px solid var(--dh-line)!important}
+
+/* ---------- helper bar above lists ---------- */
+#dh-panel{font:13px/1.4 var(--dh-font);color:var(--dh-text);margin:4px 0 10px}
+#dh-panel .dh-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#dh-stats{display:flex;gap:4px;padding:3px;background:#f1f3f6;border-radius:9px}
+.dh-chip2{font:600 13px var(--dh-font);padding:5px 12px;border-radius:7px;border:0;background:transparent;color:var(--dh-muted);cursor:pointer;white-space:nowrap}
+.dh-chip2 b{margin-left:4px;font-weight:700;color:var(--dh-text)}
+.dh-chip2:hover{color:var(--dh-text)}
+.dh-chip2.on{background:#fff;color:var(--dh-text);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.dh-chip2.ok b{color:var(--dh-ok)}.dh-chip2.bad b{color:var(--dh-bad)}.dh-chip2.mid b{color:var(--dh-mid)}
+#dh-panel #dh-q,#dh-panel .dh-head select{font:13px var(--dh-font);height:34px;padding:0 12px;border:1px solid var(--dh-line);border-radius:8px;background:#fff;color:var(--dh-text);outline:none}
+#dh-panel #dh-q{flex:1 1 180px;max-width:300px}
+#dh-panel .dh-head select{max-width:220px}
+#dh-panel #dh-q:focus,#dh-panel select:focus{border-color:var(--dh-pri);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+#dh-panel .dh-head>.dh-btn{margin-left:auto}
+#dh-panel .dh-head>.dh-btn~.dh-btn{margin-left:0}
+#dh-settings{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:8px;padding:10px 12px;border:1px solid var(--dh-line);border-radius:var(--dh-r);background:#fff}
+#dh-panel label.dh-check{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--dh-text)}
+#dh-copy-msg{display:block;margin-top:6px;font-size:12px;color:var(--dh-ok)}
+#dh-copy-msg:empty{display:none}
+
+/* small buttons used everywhere */
+.dh-btn{font:600 13px var(--dh-font);height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--dh-line);background:#fff;color:var(--dh-text);cursor:pointer}
+.dh-btn:hover{border-color:var(--dh-pri);color:var(--dh-pri)}
+.dh-btn.sm{height:30px;padding:0 10px;font-size:12px}
+.dh-btn.ghost{background:#fff}
+.dh-muted{color:var(--dh-muted);font-size:12px}
+.dh-note{font-size:12px;color:var(--dh-muted);margin-top:8px}
+
+/* drafts */
+.dh-bar{height:4px;border-radius:2px;background:#e5e7eb;margin-top:5px;min-width:56px;overflow:hidden}
+.dh-bar i{display:block;height:100%;background:#f59e0b}
+.dh-bar.hi i{background:#22c55e}.dh-bar.lo i{background:#ef4444}
+.dh-age{display:inline-block;margin-top:3px;padding:0 7px;border-radius:999px;font:600 11px/18px var(--dh-font);background:var(--dh-ok-soft);color:var(--dh-ok)}
+.dh-age.mid{background:var(--dh-mid-soft);color:var(--dh-mid)}
+.dh-age.old{background:var(--dh-bad-soft);color:var(--dh-bad)}
+
+/* ---------- verify window: rejection reasons ---------- */
+#dh-reasons{font:13px var(--dh-font);margin:0 0 12px;padding:12px;border:1px solid var(--dh-line);border-radius:var(--dh-r);background:#fafbfc}
+#dh-reasons label{display:flex;flex-direction:column;gap:6px;font-weight:600;color:var(--dh-text)}
+#dh-reasons select,#dh-reasons input{font:13px var(--dh-font);height:36px;padding:0 10px;border:1px solid var(--dh-line);border-radius:8px;background:#fff;width:100%;box-sizing:border-box}
+#dh-reasons .dh-rrow{display:flex;gap:6px;margin-top:8px}
+#dh-reasons .dh-rrow .dh-btn{height:36px}
+#dh-rprob{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+#dh-rprob:empty{display:none}
+.dh-chip{font:12px var(--dh-font);padding:4px 10px;border-radius:999px;border:1px solid #fecaca;background:var(--dh-bad-soft);color:var(--dh-bad);cursor:pointer;text-align:left}
+.dh-chip:hover{background:#fee2e2}
+
+/* ---------- preview: inconsistency panel ---------- */
+#dh-pv{position:fixed;right:20px;top:84px;width:340px;max-height:calc(100vh - 104px);display:flex;flex-direction:column;z-index:200;
+  font:13.5px/1.5 var(--dh-font);color:var(--dh-text);background:#fff;border:1px solid var(--dh-line);border-radius:14px;
+  box-shadow:0 10px 30px rgba(15,23,42,.12),0 2px 6px rgba(15,23,42,.06);overflow:hidden}
+#dh-pv .dh-pv-head{display:flex;align-items:center;gap:8px;padding:12px 12px 12px 16px;cursor:move;user-select:none;touch-action:none}
+#dh-pv .dh-pv-title{font-weight:700;font-size:14px}
+#dh-pv-badge{min-width:22px;height:22px;padding:0 7px;border-radius:999px;font:700 12px/22px var(--dh-font);text-align:center}
+#dh-pv-badge.bad{background:var(--dh-bad);color:#fff}
+#dh-pv-badge.mid{background:#fde68a;color:#78350f}
+#dh-pv-badge.ok{background:#dcfce7;color:var(--dh-ok)}
+#dh-pv .dh-pv-head .dh-icon{margin-left:auto}
+.dh-icon{width:30px;height:30px;border-radius:8px;border:0;background:transparent;color:var(--dh-muted);font:600 18px/1 var(--dh-font);cursor:pointer}
+.dh-icon:hover{background:#f1f3f6;color:var(--dh-text)}
+#dh-pv-body{padding:0 16px 8px;overflow:auto;border-top:1px solid var(--dh-line2)}
+.dh-pv-list{list-style:none;margin:0;padding:0}
+.dh-pv-list li{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--dh-line2);font-size:13px;line-height:1.45}
+.dh-pv-list li:last-child{border-bottom:0}
+.dh-pv-list li i{flex:0 0 8px;height:8px;margin-top:6px;border-radius:50%}
+.dh-pv-list li.bad i{background:var(--dh-bad)}
+.dh-pv-list li.warn i{background:#f59e0b}
+.dh-pv-list li.warn{color:#4b5563}
+.dh-pv-sub{margin:12px 0 0;font-size:11.5px;font-weight:700;color:var(--dh-faint);letter-spacing:.02em}
+.dh-allok{display:flex;align-items:center;gap:10px;padding:18px 0;color:var(--dh-ok);font-weight:600}
+.dh-allok b{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#dcfce7}
+#dh-pv .dh-pv-foot{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--dh-line2);background:#fafbfc}
+.dh-pv-nav{display:flex;align-items:center;gap:2px}
+#dh-pv-pos{min-width:52px;text-align:center;font-size:12px;color:var(--dh-muted)}
+.dh-primary{flex:1;height:36px;border:0;border-radius:9px;background:var(--dh-pri);color:#fff;font:600 13.5px var(--dh-font);cursor:pointer}
+.dh-primary:hover{background:var(--dh-pri-d)}
+#dh-pv-msg{padding:0 14px 10px;font-size:12px;color:var(--dh-muted);background:#fafbfc}
+#dh-pv-msg:empty{display:none}
+#dh-pv.min #dh-pv-body,#dh-pv.min .dh-pv-foot,#dh-pv.min #dh-pv-msg{display:none}
+#dh-pv.dragging{box-shadow:0 18px 44px rgba(15,23,42,.22)}
+@media (max-width:1100px){#dh-pv{position:static;width:auto;max-height:none;margin:12px}}
+/* while the preview's tabs load in the background */
+html.dh-loading .v-tabs-items,html.dh-loading .v-window{opacity:.4}
+
+/* ---------- supervisor report ---------- */
+#dh-rep-ban{font:13px/1.45 var(--dh-font);margin:4px 0 12px}
+.dh-rep-cards{display:flex;flex-wrap:wrap;gap:10px}
+.dh-card{display:flex;flex-direction:column;gap:2px;min-width:150px;padding:12px 16px;border:1px solid var(--dh-line);border-radius:var(--dh-r);background:#fff;color:var(--dh-text);text-decoration:none}
+.dh-card b{font-size:22px;line-height:1.1}
+.dh-card span{font-size:12px;color:var(--dh-muted)}
+.dh-card.ok b{color:var(--dh-ok)}.dh-card.warn b{color:var(--dh-bad)}
+a.dh-card:hover{border-color:var(--dh-pri)}
+th.dh-rep,td.dh-rep{white-space:nowrap}
+.dh-pill{font:700 12.5px var(--dh-font);min-width:30px;height:24px;padding:0 9px;border-radius:999px;border:0;cursor:pointer}
+.dh-pill.bad{background:var(--dh-bad-soft);color:var(--dh-bad)}
+.dh-pill.ok{background:var(--dh-ok-soft);color:var(--dh-ok)}
+.dh-fb{font:600 12px var(--dh-font);height:24px;padding:0 10px;margin-right:6px;border-radius:999px;border:1px solid var(--dh-line);background:#fff;color:var(--dh-pri);cursor:pointer}
+.dh-fb:hover{border-color:var(--dh-pri)}
+.dh-link{background:none;border:0;padding:0;font:inherit;color:var(--dh-pri);cursor:pointer}
+/* daily statistics */
+#dh-daily{margin:14px 0;border:1px solid var(--dh-line);border-radius:var(--dh-r);background:#fff;overflow:hidden}
+#dh-daily .dh-daily-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--dh-line2)}
+#dh-daily .dh-daily-head b{font-size:14px}
+#dh-daily .dh-daily-head select{margin-left:auto;font:13px var(--dh-font);height:30px;padding:0 8px;border:1px solid var(--dh-line);border-radius:8px;background:#fff}
+#dh-daily table{width:100%;border-collapse:collapse;font-size:13px}
+#dh-daily th{position:sticky;top:0;background:#fafbfc;color:var(--dh-muted);font-weight:600;font-size:12px;text-align:left;padding:8px 12px;border-bottom:1px solid var(--dh-line)}
+#dh-daily td{padding:8px 12px;border-bottom:1px solid var(--dh-line2);white-space:nowrap}
+#dh-daily td.n{text-align:right;font-variant-numeric:tabular-nums}
+#dh-daily tr.today td{background:#f8faff;font-weight:600}
+#dh-daily tr.zero td{color:var(--dh-faint)}
+#dh-daily tfoot td{font-weight:700;background:#fafbfc;border-top:1px solid var(--dh-line);border-bottom:0}
+#dh-daily .dh-spark{display:flex;height:10px;min-width:120px;border-radius:3px;overflow:hidden;background:#f1f3f6}
+#dh-daily .dh-spark i{display:block;height:100%}
+#dh-daily .dh-spark i.v{background:#22c55e}
+#dh-daily .dh-spark i.u{background:#f87171}
+#dh-daily .bad{color:var(--dh-bad);font-weight:700}
+#dh-daily .ok{color:var(--dh-ok)}
+#dh-daily .dh-daily-scroll{max-height:420px;overflow:auto}
+
+/* ---------- accessibility ---------- */
+#dh-skip{position:absolute;left:-999px}
+#dh-skip:focus{left:8px;top:8px;z-index:99999;background:#fff;padding:6px}
+:focus-visible{outline:2px solid var(--dh-pri)!important;outline-offset:2px}
+
+/* ---------- high contrast ---------- */
+html.dh-contrast body,html.dh-contrast .v-application{background:#000!important;color:#fff!important}
+html.dh-contrast table td,html.dh-contrast table th{background:#000!important;color:#fff!important;border-color:#fff!important}
+html.dh-contrast table td .caption{color:#ffd54f!important}
+html.dh-contrast #dh-panel,html.dh-contrast #dh-pv,html.dh-contrast .dh-card,html.dh-contrast #dh-stats,html.dh-contrast #dh-daily{background:#111!important;color:#fff;border-color:#fff}
+html.dh-contrast .dh-chip2,html.dh-contrast .dh-chip2 b{color:#fff}
+
+/* fixes after live check */
+html.dh-theme .family-card-main td,html.dh-theme .family-card-main td *:not(.v-icon):not(.mdi),
+html.dh-theme .family-card-main th,html.dh-theme .family-card-page-header *:not(.v-icon):not(.mdi){font-family:var(--dh-font)!important}
+html.dh-theme .family-card-main td .font-weight-bold{font-size:13.5px!important}
+
+/* the site forces Nikosh (serif Latin) on everything in Bangla mode; use Inter for English letters, Nikosh for Bangla */
+
+/* rejected status */
+.dh-chip2.rej b{color:#7e22ce}
+#dh-daily .rej,#dh-today .rej{color:#7e22ce;font-weight:700}
+#dh-daily .dh-spark i.r{background:#c084fc}
+/* today table (same look as the daily table) */
+#dh-today{margin:14px 0;border:1px solid var(--dh-line);border-radius:var(--dh-r);background:#fff;overflow:hidden}
+#dh-today .dh-daily-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--dh-line2)}
+#dh-today .dh-daily-head b{font-size:14px}
+.dh-today-sum{margin-left:auto;font-size:13px;color:var(--dh-muted)}
+.dh-today-sum b{color:var(--dh-text);font-size:15px!important}
+#dh-today table{width:100%;border-collapse:collapse;font-size:13px}
+#dh-today th{background:#fafbfc;color:var(--dh-muted);font-weight:600;font-size:12px;text-align:left;padding:7px 12px;border-bottom:1px solid var(--dh-line)}
+#dh-today th.grp{text-align:center;border-left:1px solid var(--dh-line);color:var(--dh-text)}
+#dh-today td{padding:8px 12px;border-bottom:1px solid var(--dh-line2);white-space:nowrap}
+#dh-today td.n,#dh-today th.n{text-align:right;font-variant-numeric:tabular-nums}
+#dh-today td.tot{font-weight:700;background:#f8faff}
+#dh-today td.zero{color:#c4c9d1}
+#dh-today td.bad{color:var(--dh-bad);font-weight:700}
+#dh-today td.mid{color:var(--dh-mid);font-weight:600}
+#dh-today tr.idle td:first-child{color:var(--dh-muted)}
+#dh-today tfoot td{font-weight:700;background:#fafbfc;border-top:1px solid var(--dh-line);border-bottom:0}
+
+/* Bangla (Nikosh) is small and English is big: shrink English letters to match, and raise the base size */
+@font-face{font-family:"dhLatin";src:local("Segoe UI"),local("Arial");size-adjust:84%;unicode-range:U+0000-024F,U+2000-206F,U+20B9}
+@font-face{font-family:"dhLatin";font-weight:600 800;src:local("Segoe UI Semibold"),local("Segoe UI Bold"),local("Arial Bold");size-adjust:84%;unicode-range:U+0000-024F,U+2000-206F,U+20B9}
+html.dh-theme[lang] :not(#dh-x):not(.v-icon):not(.mdi):not(.material-icons):not(input):not(textarea):not(select):not(i){font-family:dhLatin,Nikosh,"Nirmala UI",sans-serif!important}
+html.dh-theme .family-card-main tbody td{font-size:15px!important}
+html.dh-theme .family-card-main td .font-weight-bold{font-size:15px!important}
+html.dh-theme .family-card-main td .caption{font-size:13.5px!important}
+html.dh-theme .v-data-table thead th{font-size:13.5px!important}
+html.dh-theme .family-card-page-header,html.dh-theme .family-card-page-header *{font-size:18px!important}
+html.dh-theme td.dh-vercell .v-chip{font-size:13px!important;height:24px!important}
+html.dh-theme td.dh-act .v-btn,html.dh-theme .dh-chk{font-size:14px!important}
+.dh-chip2{font-size:14.5px}
+#dh-panel #dh-q,#dh-panel .dh-head select{font-size:14.5px}
+#dh-pv{font-size:15px}.dh-pv-list li{font-size:14.5px}
+#dh-today table,#dh-daily table{font-size:14.5px}
+html.dh-theme a.family-card-nav-item .v-list-item__title,html.dh-theme a.family-card-nav-item .v-list-item__content{font-size:14.5px!important}
+
+/* ===== problem / fix cards (সমস্যা — করণীয়) ===== */
+#dh-pv{width:380px}
+.dh-pv-count{display:flex;gap:6px;padding:10px 0 4px}
+.dh-pv-count span{font:700 12px/22px var(--dh-font);padding:0 9px;border-radius:999px}
+.dh-pv-count .b{background:var(--dh-bad-soft);color:var(--dh-bad)}
+.dh-pv-count .w{background:var(--dh-mid-soft);color:var(--dh-mid)}
+.dh-issues{list-style:none;margin:0;padding:4px 0 6px;display:flex;flex-direction:column;gap:8px}
+.dh-issue{border:1px solid var(--dh-line);border-left:4px solid var(--dh-bad);border-radius:10px;padding:9px 11px;background:#fff}
+.dh-issue.warn{border-left-color:#f59e0b}
+.dh-issue-top{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.dh-sev{font:700 11px/18px var(--dh-font);padding:0 7px;border-radius:5px;background:var(--dh-bad);color:#fff}
+.dh-issue.warn .dh-sev{background:#fde68a;color:#78350f}
+.dh-cat{font-size:12px;color:var(--dh-muted)}
+.dh-issue-row{display:grid;grid-template-columns:52px 1fr;gap:8px;font-size:14px;line-height:1.5}
+.dh-issue-row+.dh-issue-row{margin-top:4px}
+.dh-issue-row b{font-size:12.5px;color:var(--dh-muted);font-weight:700;padding-top:1px}
+.dh-issue-row.fix span{color:#14532d}
+.dh-issue-row.fix b{color:var(--dh-ok)}
+.dh-allok span{display:flex;flex-direction:column}
+.dh-allok small{font-weight:400;font-size:12.5px;color:var(--dh-muted)}
+.dh-icon.wide{width:auto;padding:0 10px;font-size:13px;border:1px solid var(--dh-line);background:#fff}
+/* ✖ সমস্যা (red) / ✔ করণীয় (green) */
+.dh-issue-row{grid-template-columns:76px 1fr}
+.dh-issue-row b i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;color:#fff;font-size:10px;margin-right:3px;vertical-align:1px}
+.dh-issue-row.prob b{color:#b91c1c}.dh-issue-row.prob b i{background:#dc2626}
+.dh-issue-row.fix b{color:#15803d}.dh-issue-row.fix b i{background:#16a34a}
+.dh-issue-row{grid-template-columns:22px 1fr}
+
+/* ===== verify form inside the check panel ===== */
+#dh-pv-form{display:flex;flex-direction:column;gap:8px;padding:10px 14px;border-top:1px solid var(--dh-line2);background:#fafbfc}
+.dh-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.dh-seg button{height:36px;border-radius:9px;border:1.5px solid var(--dh-line);background:#fff;font:600 14px var(--dh-font);color:var(--dh-muted);cursor:pointer}
+.dh-seg button[data-s="যাচাইকৃত"].on{border-color:#16a34a;background:#ecfdf3;color:#15803d}
+.dh-seg button[data-s="প্রত্যাখ্যাত"].on{border-color:#a855f7;background:#faf5ff;color:#7e22ce}
+#dh-pv-reason{height:34px;border:1px solid var(--dh-line);border-radius:8px;background:#fff;font:13.5px var(--dh-font);padding:0 8px}
+#dh-pv-reason[hidden]{display:none}
+#dh-pv-comment{width:100%;box-sizing:border-box;min-height:96px;max-height:220px;resize:vertical;border:1px solid var(--dh-line);border-radius:9px;padding:8px 10px;font:13.5px/1.5 var(--dh-font);color:var(--dh-text);background:#fff}
+#dh-pv-comment:focus,#dh-pv-reason:focus{outline:none;border-color:var(--dh-pri);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+#dh-pv-verify:disabled{opacity:.6;cursor:wait}
+#dh-pv-msg .ok{color:var(--dh-ok);font-weight:600}
+#dh-pv-msg .err{color:var(--dh-bad);font-weight:600}
+#dh-pv.min #dh-pv-form{display:none}
+
+/* ===== অসঙ্গতি panel as a fixed right sidebar ===== */
+html.dh-pvside{--dh-side:400px}
+html.dh-pvside.dh-pvside-min{--dh-side:44px}
+#dh-pv{position:fixed!important;top:64px!important;right:0!important;bottom:0!important;left:auto!important;width:var(--dh-side)!important;max-height:none!important;
+  border-radius:0!important;border:0!important;border-left:1px solid var(--dh-line)!important;box-shadow:-4px 0 16px rgba(15,23,42,.06)!important;z-index:5}
+#dh-pv .dh-pv-head{cursor:default}
+#dh-pv #dh-pv-body{flex:1 1 auto;min-height:0}
+html.dh-pvside .family-card-main,html.dh-pvside .family-card-topbar ~ * .family-card-main{margin-right:var(--dh-side)!important;transition:margin-right .15s}
+html.dh-pvside .family-card-topbar{right:0}
+/* folded: only a thin strip with the badge */
+#dh-pv.min .dh-pv-head{flex-direction:column;padding:10px 4px;gap:10px}
+#dh-pv.min .dh-pv-title{writing-mode:vertical-rl;font-size:13px}
+#dh-pv.min .dh-pv-head .dh-icon{margin:0;order:-1}
+#dh-pv.min #dh-pv-body,#dh-pv.min #dh-pv-form,#dh-pv.min .dh-pv-foot,#dh-pv.min #dh-pv-msg{display:none!important}
+@media (max-width:1100px){html.dh-pvside{--dh-side:340px}}
+
+/* ⚑ follow-up */
+.dh-chip2.fu b{color:#c2410c}
+tr.dh-fu td.dh-colcell::after{content:" ⚑";color:#ea580c;font-weight:700}
+#dh-pv-fu.on{border-color:#f97316;background:#fff7ed;color:#c2410c}
+
+/* ✎ সংশোধিত (re-submitted after a rejection) */
+.dh-chip2.edit b{color:#1d4ed8}
+#dh-panel #dh-q{max-width:340px}
+
+/* ↩ drafts sent back for correction (have a comment) */
+.dh-chip2.ret b{color:#7e22ce}
+
+/* rejection-reason dropdowns removed (not needed); the comment box stays */
+#dh-pv-reason,#dh-reasons label,#dh-reasons .dh-rrow{display:none!important}
+#dh-reasons{padding:0;border:0;background:none;margin:0 0 8px}
+#dh-reasons #dh-rprob{margin-top:0}
+#dh-reasons:not(:has(#dh-rprob:not(:empty))){display:none}
+
+/* ===== Excel-style selection + quick actions ===== */
+input.dh-sel{width:16px;height:16px;margin:0 8px 0 0;vertical-align:middle;accent-color:var(--dh-pri);cursor:pointer}
+tr.dh-picked td{background:#eaf2ff!important}
+#dh-selbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:300;display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+  max-width:calc(100vw - 32px);padding:8px 10px 8px 16px;border-radius:14px;background:#1f2430;color:#fff;box-shadow:0 12px 30px rgba(0,0,0,.25);font:14px var(--dh-font)}
+#dh-selbar b{margin-right:6px}
+#dh-selbar button{height:32px;padding:0 12px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font:600 13px var(--dh-font);cursor:pointer;white-space:nowrap}
+#dh-selbar button:hover{background:rgba(255,255,255,.16)}
+#dh-selbar button.x{width:32px;padding:0;margin-left:4px}
+a.dh-ev{text-decoration:none;margin-left:4px}
+/* page arrows (‹ ›) stay visible: lists show 50 rows per page */
+
+/* ===== unified supervisor report ===== */
+#dh-report{font:14px/1.45 var(--dh-font);color:var(--dh-text)}
+.rp-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.rp-seg{display:flex;gap:3px;padding:3px;background:#eceff3;border-radius:10px}
+.rp-seg button{border:0;background:transparent;padding:5px 11px;border-radius:8px;font:600 13.5px var(--dh-font);color:var(--dh-muted);cursor:pointer;white-space:nowrap}
+.rp-seg button.on{background:#fff;color:var(--dh-text);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.rp-dates{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--dh-muted)}
+.rp-dates input,#rp-q{height:34px;border:1px solid var(--dh-line);border-radius:8px;padding:0 8px;font:13.5px var(--dh-font);background:#fff}
+#rp-q{width:200px}
+.rp-grow{flex:1}
+.rp-btn{height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--dh-line);background:#fff;font:600 13px var(--dh-font);cursor:pointer;white-space:nowrap}
+.rp-btn:hover{border-color:var(--dh-pri);color:var(--dh-pri)}
+.rp-btn.pri{background:var(--dh-pri);border-color:var(--dh-pri);color:#fff}
+.rp-note{font-size:12.5px;color:var(--dh-muted);margin:4px 0 10px}
+.rp-note .warn{color:var(--dh-mid)}
+.rp-scroll{overflow:auto;max-height:calc(100vh - 230px);border:1px solid var(--dh-line);border-radius:12px;background:#fff}
+table.rp-t{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
+.rp-t th{position:sticky;top:0;z-index:2;background:#f6f8fb;color:var(--dh-muted);font-weight:600;font-size:12.5px;padding:7px 10px;border-bottom:1px solid var(--dh-line);white-space:nowrap;text-align:right;cursor:pointer}
+.rp-t thead tr:first-child th{top:0}
+.rp-t thead tr:nth-child(2) th{top:31px}
+.rp-t th.grp{text-align:center;color:var(--dh-text);background:#eef2f8;border-left:1px solid var(--dh-line);cursor:default}
+.rp-t th.nm,.rp-t td.nm{text-align:left;position:sticky;left:0;z-index:1;background:#fff;min-width:180px;border-right:1px solid var(--dh-line)}
+.rp-t th.nm{z-index:3;background:#f6f8fb}
+.rp-t th.s-desc::after{content:" ↓"}.rp-t th.s-asc::after{content:" ↑"}
+.rp-t td{padding:7px 10px;border-bottom:1px solid var(--dh-line2);white-space:nowrap}
+.rp-t td.n{text-align:right;font-variant-numeric:tabular-nums}
+.rp-t td.nm b{display:block;font-size:14px}.rp-t td.nm span{display:block;font-size:12px;color:var(--dh-faint)}
+.rp-t td .z{color:#c9ced6}
+.rp-t td.go{cursor:pointer}.rp-t td.go:hover{background:#eef4ff;text-decoration:underline}
+.rp-t td.tot{font-weight:700;background:#f8faff}
+.rp-t td.ok{color:var(--dh-ok)}.rp-t td.bad{color:var(--dh-bad);font-weight:600}.rp-t td.edit{color:#1d4ed8}.rp-t td.rejc{color:#7e22ce}.rp-t td.mid{color:var(--dh-mid)}.rp-t td.fuc{color:#c2410c}
+.rp-t td.rate{position:relative;min-width:70px}
+.rp-t td.rate i{position:absolute;left:6px;right:6px;bottom:3px;height:3px;border-radius:2px;background:linear-gradient(90deg,#22c55e var(--p),#eef0f3 var(--p))}
+.rp-t tbody tr:hover td{background:#f8faff}
+.rp-t tbody tr:hover td.nm{background:#f3f7ff}
+.rp-t tfoot td{position:sticky;bottom:0;background:#f6f8fb;font-weight:700;border-top:1px solid var(--dh-line)}
+.rp-t tr.today td{background:#f8faff}.rp-t tr.zero td{color:#b5bcc6}
+.rp-t td.spark div{display:flex;height:9px;min-width:80px;border-radius:3px;overflow:hidden;background:#f1f3f6}
+.rp-t td.spark i{display:block;height:100%}.rp-t td.spark i.v{background:#22c55e}.rp-t td.spark i.u{background:#f87171}.rp-t td.spark i.r{background:#c084fc}
+.rp-mini{height:26px;padding:0 9px;border-radius:7px;border:1px solid var(--dh-line);background:#fff;font:600 12px var(--dh-font);color:var(--dh-pri);cursor:pointer}
+.rp-empty{padding:30px;text-align:center;color:var(--dh-muted)}
+
+/* ✔ গ্রহণ / ⊘ প্রত্যাখ্যান in the check panel */
+#dh-pv .dh-pv-decide{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px 12px;background:#fafbfc}
+.dh-dec{height:44px;border-radius:10px;border:0;font:700 15px var(--dh-font);cursor:pointer;color:#fff}
+.dh-dec.acc{background:#16a34a}.dh-dec.acc:hover{background:#15803d}
+.dh-dec.rej{background:#7e22ce}.dh-dec.rej:hover{background:#6b21a8}
+.dh-dec:disabled{background:#e5e7eb;color:#9ca3af;cursor:not-allowed}
+#dh-pv.min .dh-pv-decide{display:none}
+
+/* 📅 date filter on lists */
+.dh-dates{display:flex;align-items:center;gap:3px;padding:3px;background:#eceff3;border-radius:10px;flex-wrap:wrap}
+.dh-dates .dh-dl{padding:0 4px 0 6px}
+.dh-dates button{border:0;background:transparent;padding:5px 10px;border-radius:7px;font:600 13.5px var(--dh-font);color:var(--dh-muted);cursor:pointer;white-space:nowrap}
+.dh-dates button.on{background:#fff;color:var(--dh-text);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.dh-dates input[type=date]{height:28px;border:1px solid var(--dh-line);border-radius:7px;padding:0 6px;font:13px var(--dh-font);background:#fff}
+
+/* preview → পারিবারিক তথ্য: everify links */
+.dh-fev { display: inline-block; margin-left: 8px; font-size: 12px; color: #0f766e !important; text-decoration: none; border: 1px solid #99d5cf; border-radius: 4px; padding: 0 6px; white-space: nowrap; cursor: pointer; }
+.dh-fev:hover { background: #f0fdfa; }
+.dh-fev[aria-disabled="true"] { color: #9ca3af !important; border-color: #e5e7eb; cursor: default; background: none; }
+.dh-fev-all { margin-left: auto; font-size: 13px; font-weight: 500; color: #0f766e; background: #fff; border: 1px solid #99d5cf; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.dh-fev-all:hover { background: #f0fdfa; }
+@media print { .dh-fev, .dh-fev-all { display: none !important; } }
+.dh-fkind { display: inline-block; margin-left: 8px; font-size: 11.5px; color: #4b5563; background: #f3f4f6; border-radius: 4px; padding: 0 6px; white-space: nowrap; }
+.dh-fkind[data-k="BRN"] { color: #0f766e; background: #f0fdfa; }
+@media print { .dh-fkind { display: none !important; } }
+
+/* ===== ✎ সংশোধিত খুঁজুন ===== */
+#dh-edit-box{position:fixed;right:16px;top:80px;z-index:2147482000;width:min(420px,calc(100vw - 32px));max-height:calc(100vh - 110px);display:flex;flex-direction:column;
+  background:#fff;color:#1f2937;border:1px solid #d6dbe3;border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.18);font:15px/1.55 Arial,"DH Purno","Nirmala UI",sans-serif}
+#dh-edit-box header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #e5e8ee}
+#dh-edit-box header .x{border:0;background:none;font-size:16px;cursor:pointer;color:#6b7280}
+#dh-edit-box .body{padding:10px 14px;overflow:auto}
+#dh-edit-box .body p{margin:0 0 8px}
+#dh-edit-box .acts{margin-bottom:8px}
+#dh-edit-box ol{margin:0;padding-left:22px}
+#dh-edit-box li{padding:3px 0}
+#dh-edit-box button.id{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:6px;padding:1px 8px;cursor:pointer;font-weight:600;font-size:13px}
+#dh-edit-box button.id:hover{background:#dbeafe}
+
+/* the site's own তথ্যসংগ্রাহক selector, search and যাচাই অবস্থা filter are used; the helper's copies are not shown */
+#dh-q,#dh-col,#dh-set,#dh-settings{display:none!important}
+
+/* ===== 🧾 চেক for many rows ===== */
+#dh-selbar button.pri{background:#2563eb;border-color:#2563eb}
+#dh-selbar button.pri:hover{background:#1d4ed8}
+#dh-batch{position:fixed;right:16px;bottom:16px;z-index:2147482500;width:min(380px,calc(100vw - 32px));background:#14365f;color:#fff;
+  padding:12px 14px 10px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:15px/1.55 Arial,"DH Purno","Nirmala UI",sans-serif}
+#dh-batch i{display:block;height:5px;margin:8px 0;border-radius:3px;background:linear-gradient(90deg,#60a5fa var(--p),rgba(255,255,255,.18) var(--p))}
+#dh-batch .acts{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
+#dh-batch .why{margin-top:6px;font-size:12.5px;opacity:.85;line-height:1.5}
+#dh-batch button{border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;border-radius:8px;padding:3px 10px;cursor:pointer;font:inherit}
+#dh-batch button:hover{background:rgba(255,255,255,.14)}
+
+/* ===== the site's page bar, shown ABOVE the table, with the current filter's total ===== */
+.v-data-table.dh-dt{display:flex!important;flex-direction:column}
+.v-data-table.dh-dt>.v-data-footer{order:-1;margin:0 0 10px!important;padding:6px 8px 6px 10px!important;
+  border:1px solid #dbe3ee!important;border-radius:12px;background:linear-gradient(180deg,#fbfcfe,#f2f6fb);box-shadow:0 1px 2px rgba(16,32,64,.05),0 4px 12px rgba(16,32,64,.05);
+  font:15px Arial,"DH Purno","Nirmala UI",sans-serif;color:#33425a;min-height:48px;align-items:center}
+.v-data-table.dh-dt>.v-data-footer::before{content:attr(data-dh-total);margin-right:auto;font-weight:700;font-size:14px;color:#0f2f57;
+  background:#e3ecfb;border:1px solid #c9daf6;border-radius:99px;padding:4px 14px;white-space:pre}
+.v-data-table.dh-dt>.v-data-footer[data-dh-total=""]::before{display:none}
+.v-data-table.dh-dt>.v-data-footer .v-data-footer__select{margin:0 14px 0 0!important}
+.v-data-table.dh-dt>.v-data-footer .v-data-footer__select .v-select{margin:0 0 0 10px!important}
+.v-data-table.dh-dt>.v-data-footer .v-data-footer__pagination{margin:0 10px!important;font-weight:600;color:#142033}
+.v-data-table.dh-dt>.v-data-footer .v-btn{border-radius:9px!important}
+.v-data-table.dh-dt>.v-data-footer .v-btn:not(.v-btn--disabled){background:#fff;border:1px solid #dbe3ee;margin:0 2px}
+.v-data-table.dh-dt>.v-data-footer .v-btn:not(.v-btn--disabled):hover{background:#e3ecfb;border-color:#9fbdf0}
+
+/* ===== 👤 নাম দিয়ে খুঁজুন ===== */
+#dh-stats .dh-namef{display:flex;gap:4px;align-items:center}
+#dh-stats .dh-namef input{height:30px;width:230px;border:1px solid #d6dbe3;border-radius:8px;padding:0 10px;background:#fff;
+  font:14px Arial,"DH Purno","Nirmala UI",sans-serif;color:#1f2937}
+#dh-stats .dh-namef input:focus{outline:2px solid #93c5fd;border-color:#60a5fa}
+
+/* ===== checked rows: "✔ n বার · score" + result panel in this tab ===== */
+.dh-kn{display:inline-flex;align-items:center;height:26px;margin-left:6px;padding:0 10px;border-radius:99px;border:1px solid #cfd8e6;background:#f4f7fb;color:#33425a;
+  font:600 13px Arial,"DH Purno","Nirmala UI",sans-serif;cursor:pointer;vertical-align:middle;white-space:nowrap}
+.dh-kn.l0{background:#e3f8ec;border-color:#a7e3c0;color:#0a7a45}
+.dh-kn.l1{background:#e0ecff;border-color:#b5cdf5;color:#1d5fc4}
+.dh-kn.l2{background:#fef3c7;border-color:#f4d77d;color:#92400e}
+.dh-kn.l3{background:#ffedd5;border-color:#f8c08f;color:#c2410c}
+.dh-kn.l4{background:#fde8e7;border-color:#f3b2ad;color:#b42318}
+.dh-kn.busy{background:#fff7d6;border-color:#f0d36b;color:#7a5b00;cursor:default}
+.dh-kn:hover:not(.busy){filter:brightness(.96)}
+tr.dh-checking td{background:#fffbe8!important}
+#dh-edit-box.wide{width:min(520px,calc(100vw - 32px))}
+#dh-edit-box .kn-sum{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+#dh-edit-box .kn-score{display:grid;place-items:center;min-width:52px;height:52px;border-radius:14px;font:800 22px Arial,"DH Purno",sans-serif;background:#e3f8ec;color:#0a7a45}
+#dh-edit-box .kn-score.l1{background:#e0ecff;color:#1d5fc4}#dh-edit-box .kn-score.l2{background:#fef3c7;color:#92400e}
+#dh-edit-box .kn-score.l3{background:#ffedd5;color:#c2410c}#dh-edit-box .kn-score.l4{background:#fde8e7;color:#b42318}
+#dh-edit-box .kc{display:inline-block;border-radius:99px;padding:0 8px;font-size:12.5px;font-weight:700;margin:2px 2px 0 0;background:#eef1f5;color:#556275}
+#dh-edit-box .kc.ok{background:#e3f8ec;color:#0a7a45}
+#dh-edit-box .kc.s-গুরুতর{background:#fde8e7;color:#b42318}#dh-edit-box .kc.s-উচ্চ{background:#ffedd5;color:#c2410c}
+#dh-edit-box .kc.s-মধ্যম{background:#fef3c7;color:#92400e}#dh-edit-box .kc.s-নিম্ন{background:#e0ecff;color:#1d5fc4}
+#dh-edit-box ol.kn-list{list-style:none;padding:0;margin:0 0 10px}
+#dh-edit-box ol.kn-list li{padding:8px 10px;margin-bottom:6px;border-radius:9px;background:#f6f8fb;border-left:4px solid #c9d2df}
+#dh-edit-box ol.kn-list li.s-গুরুতর{border-left-color:#b42318}#dh-edit-box ol.kn-list li.s-উচ্চ{border-left-color:#c2410c}
+#dh-edit-box ol.kn-list li.s-মধ্যম{border-left-color:#d4a106}#dh-edit-box ol.kn-list li.s-নিম্ন{border-left-color:#1d5fc4}
+#dh-edit-box ol.kn-list .fx{color:#5b6a80;font-size:13.5px;margin-top:2px}
+#dh-edit-box .kn-acts{display:flex;gap:6px;flex-wrap:wrap;position:sticky;bottom:0;background:#fff;padding-top:8px}
+#dh-edit-box .kn-acts button{border:1px solid #cfd8e6;background:#fff;border-radius:9px;padding:6px 12px;cursor:pointer;font:600 14px Arial,"DH Purno","Nirmala UI",sans-serif;color:#1f2937}
+#dh-edit-box .kn-acts button.pri{background:#1f63c6;border-color:#1f63c6;color:#fff}
+#dh-edit-box .kn-acts button:hover{filter:brightness(.96)}
+
+/* ===== bar above the site's table while it shows name-search / সংশোধিত results ===== */
+#dh-shown{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 10px;padding:9px 14px;border-radius:12px;
+  background:#e8f0fe;border:1px solid #b8cdf5;color:#0f2f57;font:15px Arial,"DH Purno","Nirmala UI",sans-serif}
+#dh-shown button{border:1px solid #9fbdf0;background:#fff;color:#1d4f8f;border-radius:9px;padding:5px 12px;cursor:pointer;font:600 14px Arial,"DH Purno","Nirmala UI",sans-serif}
+#dh-shown button:hover{background:#f3f7ff}
+.dh-kn.fail{background:#fde8e7;border-color:#f3b2ad;color:#b42318}
+
+/* ===== "চেক" column + চেক filter ===== */
+th.dh-kncol{white-space:nowrap;color:#0f2f57!important;font-weight:700!important}
+td.dh-kncol{white-space:nowrap;vertical-align:middle}
+td.dh-kncol:empty::after{content:"—";color:#b5bdc9}
+td.dh-kncol .dh-kn{margin-left:0}
+#dh-stats .dh-seg{display:inline-flex;gap:2px;padding:2px;border-radius:10px;background:#eef2f7;border:1px solid #dbe3ee}
+#dh-stats .dh-seg button{border:0;background:transparent;border-radius:8px;padding:4px 10px;cursor:pointer;font:600 14px Arial,"DH Purno","Nirmala UI",sans-serif;color:#4b5a70;white-space:nowrap}
+#dh-stats .dh-seg button:hover{background:#fff}
+#dh-stats .dh-seg button.on{background:#1f63c6;color:#fff}
+
+/* ===== চেক cell: one place for the button / result label, ↗ full result, 📝 note ===== */
+td.dh-kncol .dh-knrow{display:flex;align-items:center;gap:4px;flex-wrap:nowrap}
+td.dh-kncol .dh-chk{height:28px}
+.dh-kn-go,.dh-note-b{display:inline-grid;place-items:center;width:28px;height:26px;border-radius:8px;border:1px solid #d6dde8;background:#fff;color:#1d4f8f;cursor:pointer;font:700 14px Arial,sans-serif;padding:0}
+.dh-kn-go:hover,.dh-note-b:hover{background:#eef4ff;border-color:#9fbdf0}
+.dh-note-b{filter:grayscale(1);opacity:.55}
+.dh-note-b.has,.dh-note-b:hover{filter:none;opacity:1}
+.dh-note-b.has{background:#fff8e1;border-color:#f3dc8a}
+.dh-note-t{max-width:230px;margin-top:5px;padding:3px 8px;border-radius:7px;background:#fff8e1;border:1px solid #f3dc8a;color:#5c4400;
+  font:13px/1.45 Arial,"DH Purno","Nirmala UI",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#dh-note-pop{position:fixed;z-index:2147483000;width:320px;max-width:calc(100vw - 20px);background:#fff;border:1px solid #d6dbe3;border-radius:12px;
+  box-shadow:0 12px 32px rgba(0,0,0,.2);padding:12px 14px;font:15px/1.5 Arial,"DH Purno","Nirmala UI",sans-serif;color:#1f2937}
+#dh-note-pop textarea{display:block;width:100%;margin:8px 0;padding:8px 10px;border:1px solid #d6dbe3;border-radius:9px;font:inherit;resize:vertical;box-sizing:border-box}
+#dh-note-pop textarea:focus{outline:2px solid #93c5fd;border-color:#60a5fa}
+#dh-note-pop .a{display:flex;gap:6px;margin-bottom:6px}
+#dh-note-pop .a button{border:1px solid #cfd8e6;background:#fff;border-radius:8px;padding:5px 12px;cursor:pointer;font:600 14px Arial,"DH Purno","Nirmala UI",sans-serif}
+#dh-note-pop .a button.pri{background:#1f63c6;border-color:#1f63c6;color:#fff}
+#dh-note-pop .dh-muted{font-size:12.5px;color:#6b7280}
+#dh-shown .cap{font-size:13.5px;color:#5b6a80}
+.dh-kn.wait{background:#f3f4f6;border-color:#d1d5db;color:#6b7280;cursor:default}
+
+/* ===== 🖨 প্রিন্ট options ===== */
+.dh-printf fieldset{border:1px solid #e1e6ee;border-radius:10px;margin:0 0 10px;padding:8px 12px}
+.dh-printf legend{font-weight:700;color:#0f2f57;padding:0 4px}
+.dh-printf label{display:block;margin:4px 0;cursor:pointer}
+.dh-printf input[type=number]{width:72px;height:28px;border:1px solid #cfd8e6;border-radius:7px;padding:0 6px;font:inherit}
+.dh-printf .acts{display:flex;justify-content:flex-end}
+.dh-printf .pri{background:#1f63c6!important;border-color:#1f63c6!important;color:#fff!important}
+.dh-printf .chkfirst{display:block;margin:2px 0 8px;font-weight:600}
+/* row colour by the site's যাচাই অবস্থা: soft tint + a stripe at the left edge (picked / checking rows keep their own colour) */
+tr.dh-isver td{background:#f0faf3}
+tr.dh-unver td{background:#fff8ea}
+tr.dh-isrej td{background:#fdf0f0}
+tr.dh-isedit td{background:#f1f2fe}
+tr.dh-isver:hover td{background:#e3f5e9}
+tr.dh-unver:hover td{background:#fdf0d6}
+tr.dh-isrej:hover td{background:#fae1e1}
+tr.dh-isedit:hover td{background:#e5e7fd}
+tr.dh-isver td:first-child{box-shadow:inset 4px 0 0 #22a35a}
+tr.dh-unver td:first-child{box-shadow:inset 4px 0 0 #e8a33a}
+tr.dh-isrej td:first-child{box-shadow:inset 4px 0 0 #dc4c4c}
+tr.dh-isedit td:first-child{box-shadow:inset 4px 0 0 #6366f1}

@@ -1,0 +1,605 @@
+// খানা নিরীক্ষা page: receives PDFs (captured on fc.bhata.gov.bd, chosen, dropped, or fetched from a blob link),
+// reads the whole PDF, runs every rule, and keeps the results in this browser (chrome.storage.local).
+(() => {
+  const R = self.KN_RULES, P = self.KN_PARSE, toBn = R.toBn;
+  pdfjsLib.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('lib/pdf.worker.min.js');
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const NA = P.NA;
+  // patterns about HOW applications were entered (night-time submission, many in 20 minutes, answers like another
+  // application, the same spending split everywhere, one user id with different names) — not mistakes in the
+  // application's own data: shown on this page, but left out of the print, the row marks and the যাচাই comment
+  const NOT_DATA = new Set(['KN-120', 'KN-127', 'KN-133', 'KN-060', 'KN-124']);
+  let notes = {};   // 📝 notes written in the list's চেক column (kn_notes)
+  let settings = {...R.DEFAULTS}, apps = {}, batchFlags = {}, selected = null, fresh = new Set();
+  const store = chrome.storage.local;
+
+  // ───────────── status line ─────────────
+  let stT;
+  const status = (t, err) => { const s = $('#status'); s.textContent = t; s.classList.toggle('err', !!err); clearTimeout(stT); if (t && !err) stT = setTimeout(() => { s.textContent = ''; }, 6000); };
+
+  // ───────────── storage ─────────────
+  async function load() {
+    const d = await store.get(['kn_settings', 'kn_apps', 'kn_notes']);
+    notes = d.kn_notes || {};
+    settings = {...R.DEFAULTS, ...(d.kn_settings || {})};
+    // earlier versions saved "1, 3, 7" as allowed wards; now every ward is allowed and each তথ্যসংগ্রাহক has his/her own wards
+    if (String(settings.allowedWards).replace(/\s/g, '') === '1,3,7') { settings.allowedWards = ''; store.set({kn_settings: settings}); }
+    apps = d.kn_apps || {};
+  }
+  const saveApps = () => store.set({kn_apps: apps});
+
+  // ───────────── processing ─────────────
+  const b64ToBytes = b64 => { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+  async function processBytes(bytes, meta) {
+    let app;
+    try { app = await P.parsePdf(pdfjsLib, bytes, nextWorker()); }
+    catch (e) { status(`পিডিএফ পড়া যায়নি${meta.name ? ' (' + meta.name + ')' : ''}: ${e.message || e}`, true); return null; }
+    if (!app.id && !app.members.length) { status(`এটি ফ্যামিলি কার্ড আবেদনপত্র মনে হচ্ছে না${meta.name ? ' (' + meta.name + ')' : ''}.`, true); return null; }
+    const id = app.id || ('file-' + Date.now());
+    const prev = apps[id];
+    apps[id] = {app, flags: R.check(app, settings), at: Date.now(), src: meta.src || 'file', name: meta.name || '', page: meta.page || '',
+      checks: ((prev && prev.checks) || (prev ? 1 : 0)) + 1, firstAt: (prev && (prev.firstAt || prev.at)) || Date.now()};
+    fresh.add(id);
+    const ph = app.photos || {};
+    saveThumb(id, ph.photo); saveThumb(id, ph.sign, 'kn_sg_', 40); saveThumb(id, ph.house, 'kn_hs_', 64);
+    return id;
+  }
+  // the application's own data (JSON from the site) instead of a PDF: same structure, same rules, no reading time
+  let lookups = null;
+  async function processJson(item) {
+    let json;
+    try { json = JSON.parse(item.text); } catch (e) { status('আবেদনের তথ্য পড়া যায়নি (JSON)।', true); return null; }
+    if (!lookups) lookups = (await store.get('kn_lookups')).kn_lookups || {};
+    const app = self.KN_JSON.toApp(json, lookups.map || {}, item.base);
+    if (!app || !app.id) { status('এটি ফ্যামিলি কার্ড আবেদনের তথ্য মনে হচ্ছে না।', true); return null; }
+    const id = app.id, prev = apps[id];
+    apps[id] = {app, flags: R.check(app, settings), at: Date.now(), src: 'json', name: '', page: item.page || '',
+      checks: ((prev && prev.checks) || (prev ? 1 : 0)) + 1, firstAt: (prev && (prev.firstAt || prev.at)) || Date.now()};
+    fresh.add(id);
+    const ph = app.photos || {};
+    saveThumb(id, ph.photo); saveThumb(id, ph.sign, 'kn_sg_', 40); saveThumb(id, ph.house, 'kn_hs_', 64);
+    return id;
+  }
+  // ── comparison (see content.js): one application read from its PDF and from the site's data, field by field ──
+  const BNd = '০১২৩৪৫৬৭৮৯';
+  const cmpNorm = v => String(v ?? '').replace(/[০-৯]/g, d => BNd.indexOf(d)).replace(/\s+/g, ' ').trim();
+  const PERSONAL = /name|father|mother|nid|idNo|mobile|accNo|accName|address|email|userId|nameBn|nameEn/i;
+  const mask = s => s.replace(/[A-Za-z]/g, 'a').replace(/\d/g, '9').replace(/[\u0980-\u09FF]/g, 'ক');
+  function flatApp(a) {
+    const o = {}, put = (k, v) => { o[k] = v && typeof v === 'object' && 'y' in v ? (v.valid ? `${v.y}-${v.m + 1}-${v.d}` : 'invalid') : cmpNorm(v); };
+    put('id', a.id);
+    put('appDate', a.appDate ? new Date(a.appDate).toISOString().slice(0, 16) : '');
+    Object.entries(a.program || {}).forEach(([k, v]) => put('program.' + k, v));
+    Object.entries(a.applicant || {}).forEach(([k, v]) => put('applicant.' + k, v));
+    ['perm', 'coll', 'bank', 'extra', 'entry'].forEach(s => Object.entries(a[s] || {}).forEach(([k, v]) => put(s + '.' + k, v)));
+    Object.entries(a.pmt || {}).forEach(([k, v]) => { if (k !== 'assetsText') put('pmt.' + k, Array.isArray(v) ? [...v].sort().join(', ') : v); });
+    put('money.total', a.money && a.money.total);
+    put('money.rows', ((a.money && a.money.rows) || []).map(r => cmpNorm(r.what) + ':' + r.amt).sort().join(' | '));
+    put('members.count', (a.members || []).length);
+    (a.members || []).forEach((m, i) => Object.entries(m).forEach(([k, v]) => { if (k !== 'raw' && k !== 'title') put(`m${i + 1}.${k}`, v); }));
+    put('photos', ['photo', 'sign', 'house'].filter(k => a.photos && a.photos[k]).join(','));
+    return o;
+  }
+  async function compareSlot(slot) {
+    const item = (await store.get(slot))[slot];
+    if (!item) return;
+    const k = slot.slice('kn_cmp_'.length), out = {};
+    try {
+      const pdf = await P.parsePdf(pdfjsLib, b64ToBytes(item.b64), nextWorker());
+      if (!lookups) lookups = (await store.get('kn_lookups')).kn_lookups || {};
+      const js = self.KN_JSON.toApp(JSON.parse(item.text), lookups.map || {}, item.base);
+      const A = flatApp(pdf), B = flatApp(js), diff = [];
+      let same = 0;
+      [...new Set([...Object.keys(A), ...Object.keys(B)])].forEach(p => {
+        const x = A[p] ?? '(none)', y = B[p] ?? '(none)';
+        // the same thing written two ways: 'প্রযোজ্য নয়' = blank; dates are compared as dates (the dob field), not as text
+        if (x === y || (NA(x) && NA(y)) || /dobText$/.test(p)) { same++; return; }
+        const priv = PERSONAL.test(p);
+        diff.push({path: p, pdf: priv ? mask(x) : x, json: priv ? mask(y) : y});
+      });
+      Object.assign(out, {same, diff, flagsPdf: R.check(pdf, settings).map(f => f.code).sort().join(' '), flagsJson: R.check(js, settings).map(f => f.code).sort().join(' ')});
+    } catch (e) { out.error = String(e && e.message || e); }
+    await store.remove(slot);
+    await store.set({['kn_cmpres_' + k]: out});
+  }
+  const processItem = item => item.text ? processJson(item) : processBytes(b64ToBytes(item.b64), item);
+  let busy = false;
+  // the applicant's photo as a small thumbnail ("kn_ph_<id>", ~3 KB) — the list page's print shows it
+  function saveThumb(id, src, prefix = 'kn_ph_', height = 96) {
+    if (!id || !src) return Promise.resolve();
+    return new Promise(async res => {
+      // a picture on the site's server: fetched as a file first, so it can be drawn small and kept
+      let tmp = null;
+      if (/^https?:/.test(src)) {
+        try { const r = await fetch(src); if (!r.ok) return res(); tmp = src = URL.createObjectURL(await r.blob()); } catch (e) { return res(); }
+      }
+      const done = () => { if (tmp) URL.revokeObjectURL(tmp); res(); };
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const h = height, w = Math.round(im.width * h / im.height), c = document.createElement('canvas');
+          c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
+          store.set({[prefix + id]: c.toDataURL('image/jpeg', 0.7)}).then(done, done);
+        } catch (e) { done(); }
+      };
+      im.onerror = () => done();
+      im.src = src;
+    });
+  }
+  // PDFs waiting to be read: each in its own storage slot "kn_in_<key>" (older versions used one list, kn_inbox)
+  const pendingIn = new Set();
+  async function scanSlots() {
+    try {
+      const all = await store.get(null);
+      Object.keys(all).filter(k => k.startsWith('kn_in_')).forEach(k => pendingIn.add(k));
+      Object.keys(all).filter(k => k.startsWith('kn_cmp_')).forEach(k => compareSlot(k));
+      // a small photo for every checked application that does not have one yet (for the list page's print)
+      for (const [id, x] of Object.entries(apps)) {
+        const ph = (x.app && x.app.photos) || {};
+        if (!all['kn_ph_' + id] && ph.photo) await saveThumb(id, ph.photo);
+        if (!all['kn_sg_' + id] && ph.sign) await saveThumb(id, ph.sign, 'kn_sg_', 40);
+        if (!all['kn_hs_' + id] && ph.house) await saveThumb(id, ph.house, 'kn_hs_', 64);
+      }
+    } catch (e) { /* ignore */ }
+  }
+  // speed: up to 4 PDFs are read at the same time; the screen (and the list's marks) refresh at most every 0.3 s,
+  // and the full results are written to storage at most once a second
+  let saveT, renderT;
+  const saveAppsSoon = () => { clearTimeout(saveT); saveT = setTimeout(saveApps, 900); };
+  window.addEventListener('pagehide', () => { if (saveT) { clearTimeout(saveT); saveApps(); } });   // closing the page: save at once
+  const renderSoon = () => { if (!renderT) renderT = setTimeout(() => { renderT = null; render(); }, 300); };
+  let readers = 0;
+  // every processor core reads PDFs (one core is left for the browser itself); more at once would only queue
+  const CORES = Math.max(2, Math.min(16, (navigator.hardwareConcurrency || 4) - 1));
+  const READERS = CORES * 2;
+  const workers = [];
+  let wNext = 0;
+  function nextWorker() {
+    try { if (workers.length < CORES) workers.push(new pdfjsLib.PDFWorker({name: 'kn-' + workers.length})); } catch (e) { return null; }
+    return workers[wNext++ % workers.length];
+  }
+  async function processInbox() {
+    if (busy) return;
+    busy = true;                                         // older versions: one shared list (kn_inbox) — read those one by one first
+    try {
+      for (;;) {
+        const {kn_inbox: box = []} = await store.get('kn_inbox');
+        if (!box.length) break;
+        const item = box[0];
+        const id = await processItem(item);
+        const {kn_inbox: now = []} = await store.get('kn_inbox'); await store.set({kn_inbox: now.filter(x => x.key !== item.key)});
+        if (id) { selected = id; saveAppsSoon(); }
+        renderSoon();
+      }
+    } finally { busy = false; }
+    while (readers < READERS && pendingIn.size) { readers++; reader().finally(() => { readers--; }); }
+  }
+  async function reader() {
+    while (pendingIn.size) {
+      const slot = pendingIn.values().next().value; pendingIn.delete(slot);
+      const item = (await store.get(slot))[slot];
+      if (!item) continue;
+      status(`${item.text ? 'আবেদনের তথ্য' : 'পিডিএফ'} পড়া হচ্ছে…${pendingIn.size ? ` (আরও ${toBn(pendingIn.size)}টি অপেক্ষায়)` : ''}`);
+      const id = await processItem(item);
+      await store.remove(slot);
+      if (id) { selected = id; saveAppsSoon(); status(`✔ আবেদন ${toBn(id)} যাচাই হয়েছে।`); }
+      renderSoon();                                        // marks on the list update right after
+    }
+  }
+  async function addFiles(files) {
+    let last = null, n = 0;
+    for (const f of files) {
+      if (!/pdf$/i.test(f.name) && f.type !== 'application/pdf') continue;
+      status(`পড়া হচ্ছে: ${f.name}`);
+      const id = await processBytes(new Uint8Array(await f.arrayBuffer()), {src: 'file', name: f.name});
+      if (id) { last = id; n++; }
+    }
+    if (last) { selected = last; await saveApps(); status(`✔ ${toBn(n)}টি আবেদন যাচাই হয়েছে।`); }
+    render();
+  }
+  function recheckAll() {
+    Object.values(apps).forEach(x => { x.flags = R.check(x.app, settings); });
+    saveApps();
+  }
+
+  // ───────────── helpers for display ─────────────
+  const allFlags = id => [...(apps[id]?.flags || []), ...(batchFlags[id] || [])];
+  const level = F => { const top = Math.max(-1, ...F.filter(f => f.w > 0).map(f => f.w)); return top < 0 ? 0 : top; };
+  const scoreHtml = F => `<span class="score l${level(F)}" title="ঝুঁকি-স্কোর (ওজনের যোগফল)">${toBn(R.score(F))}</span>`;
+  const countChips = F => { const c = R.counts(F); return Object.keys(R.SEV).filter(k => c[k]).map(k => `<span class="chip sev-${k}">${k} ${toBn(c[k])}</span>`).join(' '); };
+  const fmtTime = t => t ? new Date(t).toLocaleString('bn-BD', {day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'}) : '—';
+  const isBrnMember = m => m.idNo && (R.isBrnType(m.idType) || (m.idNo.length === 17 && m.age != null && m.age < 18));
+  const evUrls = a => a.members.filter(m => m.rel !== 'নিজ' && isBrnMember(m)).map(m => `https://everify.bdris.gov.bd/#dh=${encodeURIComponent(m.idNo + ',' + (m.dob && m.dob.valid ? R.isoDob(m.dob) : ''))}`);
+  const everify = m => {
+    const brn = m.idNo && (R.isBrnType(m.idType) || (m.idNo.length === 17 && m.age != null && m.age < 18));
+    if (!brn) return '';
+    const dob = m.dob && m.dob.valid ? R.isoDob(m.dob) : '';
+    return `<a class="btn small ev" target="_blank" rel="noopener" href="https://everify.bdris.gov.bd/#dh=${encodeURIComponent(m.idNo + ',' + dob)}" title="everify-তে জন্ম নিবন্ধন যাচাই — নম্বর ও জন্ম তারিখ বসানো থাকবে, ক্যাপচা আপনি লিখবেন">✔ everify</a>`;
+  };
+
+  // ───────────── list ─────────────
+  function visibleIds() {
+    const q = $('#q').value.trim().toLowerCase(), fs = $('#f-sev').value, so = $('#f-sort').value;
+    let ids = Object.keys(apps);
+    if (q) ids = ids.filter(id => {
+      const a = apps[id].app;
+      const hay = [id, toBn(id), a.applicant.nameBn, a.applicant.nameEn, a.applicant.mobile, toBn(a.applicant.mobile || ''), a.perm?.address, a.perm?.village, ...a.members.map(m => m.nameBn + ' ' + m.nameEn + ' ' + m.idNo)].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+    if (fs === 'গুরুতর') ids = ids.filter(id => allFlags(id).some(f => f.w >= 4));
+    else if (fs === 'উচ্চ') ids = ids.filter(id => allFlags(id).some(f => f.w >= 3));
+    else if (fs === 'clean') ids = ids.filter(id => !allFlags(id).some(f => f.w > 0));
+    const by = {new: (a, b) => apps[b].at - apps[a].at, score: (a, b) => R.score(allFlags(b)) - R.score(allFlags(a)),
+      ward: (a, b) => (apps[a].app.perm?.ward ?? 99) - (apps[b].app.perm?.ward ?? 99) || apps[b].at - apps[a].at};
+    return ids.sort(by[so]);
+  }
+  function renderList() {
+    const ids = visibleIds();
+    $('#n-apps').textContent = toBn(Object.keys(apps).length);
+    const ol = $('#items');
+    if (!ids.length) { ol.innerHTML = `<li class="empty" aria-disabled="true">${Object.keys(apps).length ? 'এই ছাঁকনিতে কিছু নেই।' : 'এখনো কোনো আবেদন নেই।'}</li>`; return; }
+    ol.innerHTML = ids.map(id => {
+      const x = apps[id], a = x.app, F = allFlags(id);
+      return `<li data-id="${esc(id)}" aria-selected="${id === selected}" tabindex="0">
+        <span class="nm">${fresh.has(id) ? '<span class="new">● </span>' : ''}${esc(a.applicant.nameBn || a.applicant.nameEn || '—')}</span>${scoreHtml(F)}
+        <span class="sub"><span>${toBn(id)}</span>${a.perm?.ward != null ? `<span>ওয়ার্ড ${toBn(a.perm.ward)}</span>` : ''}${a.perm?.village ? `<span>${esc(a.perm.village)}</span>` : ''}${countChips(F)}</span>
+      </li>`;
+    }).join('');
+  }
+
+  // ───────────── detail ─────────────
+  function intro() {
+    return `<div class="card"><h2>কীভাবে কাজ করে</h2>
+      <ol>
+        <li>fc.bhata.gov.bd-তে কোনো আবেদনের <b>পিডিএফ</b> খুলুন (ব্রাউজারে <code>blob:</code> লিংক হিসেবে খোলে) — হেল্পার সেটি ডাউনলোড ছাড়াই ধরে এখানে পাঠাবে।</li>
+        <li>তালিকার পাতায় <b>🧾 চেক</b> চাপলেও একই কাজ হয়: প্রিভিউ খুলে পিডিএফ বের করে এখানে আনে, তারপর সেই ট্যাব বন্ধ করে।</li>
+        <li>ডাউনলোড করা পিডিএফও <b>📂 পিডিএফ যোগ</b> দিয়ে বা এই পাতায় টেনে এনে দেওয়া যায় — একসাথে অনেকগুলো।</li>
+        <li>উপরে <code>blob:https://fc.bhata.gov.bd/…</code> লিংক বসিয়েও যাচাই করা যায় (যে ট্যাবে পিডিএফটি তৈরি হয়েছে, সেটা খোলা থাকতে হবে)।</li>
+      </ol>
+      <p class="muted">পুরো পিডিএফ (সব পাতা) একবারে পড়া হয়: ব্যক্তিগত তথ্য, দুই ঠিকানা, ব্যাংক, পিএমটি, প্রত্যেক সদস্য, অর্থ ব্যবহার ও এন্ট্রি ব্যবহারকারী। তারপর রুল-শিটের নিয়ম আর আপনার শর্ত (মোট ব্যয়, ওয়ার্ড, পোস্ট কোড, গ্রাম-ওয়ার্ড) চালানো হয়।</p></div>`;
+  }
+  // ───────────── one application: problems first, then EVERY field of the form, in the form's own order ─────────────
+  // mobile numbers are always shown in English digits; other numbers in Bangla
+  const isMobileKey = k => /মোবাইল|ফোন|mobile|phone/i.test(k);
+  const val = (k, v) => isMobileKey(k) ? P.digits(v || '—') : toBn(v || '—');
+  const kv = bag => {
+    const e = Object.entries(bag || {}).filter(([k]) => k);
+    return e.length ? `<dl class="kv">${e.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(val(k, v))}</dd></div>`).join('')}</dl>` : '<p class="muted">—</p>';
+  };
+  const photoFig = (src, label) => `<figure>${src ? `<img src="${src}" alt="${esc(label)}">` : '<div class="nophoto">ছবি নেই</div>'}<figcaption>${esc(label)}</figcaption></figure>`;
+  // family tree by generation, the applicant in the middle row
+  const GEN = [
+    [/^(দাদা|দাদি|দাদী|নানা|নানি|নানী)$/, 0], [/^(পিতা|বাবা|মাতা|মা|শ্বশুর|শাশুড়ি|শাশুড়ী)$/, 1],
+    [/^(নিজ|স্বামী|স্ত্রী|ভাই|বোন|দেবর|ননদ|ভাসুর|জা)$/, 2],
+    [/^(পুত্র|কন্যা|ছেলে|মেয়ে|পুত্রবধূ|বউমা|জামাই|জামাতা|ভাতিজা|ভাতিজি|ভাগ্নে|ভাগ্নি)$/, 3], [/^(নাতি|নাতনি|নাতনী)$/, 4],
+  ];
+  const GEN_NAME = ['দাদা-দাদি / নানা-নানি', 'বাবা-মা / শ্বশুর-শাশুড়ি', 'আবেদনকারী ও স্বামী/স্ত্রী', 'ছেলে-মেয়ে', 'নাতি-নাতনি'];
+  const sexClass = g => /পুরুষ/.test(g || '') ? 'm' : /নারী|মহিলা/.test(g || '') ? 'f' : '';
+  function treeHtml(members) {
+    const rows = [[], [], [], [], []], other = [];
+    members.forEach(m => { const g = GEN.find(([re]) => re.test(m.rel)); (g ? rows[g[1]] : other).push(m); });
+    // each card also carries the person's ID, and — for a birth registration — the everify button (one place to check them)
+    const person = m => `<div class="p ${m.rel === 'নিজ' ? 'me' : ''} ${sexClass(m.gender)}"><b>${esc(m.nameBn || m.nameEn)}</b>
+      <span>${esc(m.rel === 'নিজ' ? 'আবেদনকারী' : m.rel)}${m.age != null ? ' · ' + toBn(m.age) + ' বছর' : ''}</span>
+      <span>${esc([m.gender, m.marital].filter(v => v && !NA(v)).join(' · '))}</span>
+      ${m.idNo ? `<span class="pid">${isBrnMember(m) ? 'জন্ম নিবন্ধন' : 'এনআইডি'} ${toBn(m.idNo)}</span>` : ''}
+      ${m.rel !== 'নিজ' ? everify(m) : ''}</div>`;
+    const html = rows.map((r, i) => r.length ? `<div class="gen"><div class="genname">${GEN_NAME[i]}</div><div class="genrow">${r.map(person).join('')}</div></div>` : '')
+      .filter(Boolean).join('<div class="link"></div>') + (other.length ? `<div class="gen other"><div class="genname">অন্যান্য</div><div class="genrow">${other.map(person).join('')}</div></div>` : '');
+    return html ? `<div class="tree">${html}</div><p class="muted small">নীল = পুরুষ, গোলাপি = নারী; মোটা দাগ = আবেদনকারী।</p>` : '';
+  }
+  function addrTable(a) {
+    const P = a.sections.perm || {}, C = a.sections.coll || {};
+    const keys = [...new Set([...Object.keys(P), ...Object.keys(C)])];
+    if (!keys.length) return '<p class="muted">—</p>';
+    return `<div class="tbl-wrap"><table class="addr"><thead><tr><th></th><th>স্থায়ী ঠিকানা</th><th>তথ্য সংগ্রহের ঠিকানা</th></tr></thead><tbody>
+      ${keys.map(k => `<tr${P[k] !== C[k] ? ' class="diff"' : ''}><th>${esc(k)}</th><td>${esc(toBn(P[k] || '—'))}</td><td>${esc(toBn(C[k] || '—'))}</td></tr>`).join('')}
+      ${a.perm && a.perm.village ? `<tr><th>গ্রাম (তালিকা অনুযায়ী)</th><td>${esc(a.perm.village)}</td><td>${esc((a.coll && a.coll.village) || '—')}</td></tr>` : ''}
+    </tbody></table></div>`;
+  }
+  function memberBlocks(a) {
+    return a.members.map(m => `<div class="member ${sexClass(m.gender)}">
+      <div class="mhead"><span class="no">${toBn(m.no ?? '')}</span><div><b>${esc(m.nameBn)}</b> <span class="muted">${esc(m.nameEn)}</span>
+        <div class="muted small">${esc(m.rel === 'নিজ' ? 'আবেদনকারী (নিজ)' : m.rel)}${m.age != null ? ` · ${toBn(m.age)} বছর` : ''}</div></div>${everify(m)}</div>
+      ${kv(Object.fromEntries(Object.entries(m.raw || {}).filter(([k]) => !/^নাম \((বাংলা|ইংরেজি)\)$/.test(k))))}
+    </div>`).join('');
+  }
+  function renderDetail() {
+    const box = $('#detail');
+    if (!selected || !apps[selected]) { box.innerHTML = intro(); return; }
+    const x = apps[selected], a = x.app, ap = a.applicant, F = allFlags(selected), S = a.sections || {}, ph = a.photos || {};
+    const cats = [];
+    F.forEach(f => { let c = cats.find(c => c.name === f.cat); if (!c) cats.push(c = {name: f.cat, list: []}); c.list.push(f); });
+    const ad = a.perm || {};
+    const known = ['top', 'program', 'personal', 'perm', 'coll', 'bank', 'pmt', 'extra', 'entry', 'photos'];
+    const otherSecs = Object.keys(S).filter(k => !known.includes(k));
+    box.innerHTML = `
+      <div class="card">
+        <div class="head">
+          <div>
+            <h2>${esc(ap.nameBn || '—')} <span class="muted">${esc(ap.nameEn || '')}</span></h2>
+            <div class="meta"><span>আবেদন আইডি <b>${toBn(a.id)}</b></span><span>আবেদন ${esc(a.appDateText || '—')}</span><span>যাচাই ${fmtTime(x.at)}</span>${x.name ? `<span>ফাইল: ${esc(x.name)}</span>` : ''}</div>
+          </div>
+          <div class="big">${scoreHtml(F)}<div class="counts">${countChips(F) || '<span class="chip" style="background:var(--okbg);color:var(--ok)">কোনো ফ্ল্যাগ নেই</span>'}</div></div>
+        </div>
+        ${notes[a.id] ? `<div class="note"><b>📝 নোট</b> ${esc(notes[a.id].text)} <span class="muted small">· ${fmtTime(notes[a.id].at)}</span></div>` : ''}
+        <div class="photos">${photoFig(ph.photo, 'আবেদনকারীর ছবি')}${photoFig(ph.sign, 'আবেদনকারীর স্বাক্ষর')}${photoFig(ph.house, 'বাসার ছবি')}</div>
+        ${!a.photos ? '<p class="muted small">এই আবেদনটি আগের সংস্করণে যাচাই হয়েছিল — ছবি দেখতে পিডিএফটি আবার যাচাই করুন।</p>' : ''}
+        <div class="facts">
+          <div class="fact"><b>গ্রাম/ঠিকানা</b>${esc(ad.address || '—')}${ad.village ? ` (${esc(ad.village)})` : ''}</div>
+          <div class="fact"><b>ওয়ার্ড · ইউনিয়ন</b>${ad.ward != null ? toBn(ad.ward) : '—'} · ${esc(ad.union || '—')}</div>
+          <div class="fact"><b>সদস্য</b>${toBn(a.members.length)} জন</div>
+          <div class="fact"><b>মোবাইল</b>${esc(ap.mobile || '—')}</div>
+          <div class="fact"><b>মোট ব্যয়</b>${a.money.total != null ? toBn(a.money.total) + ' টাকা' : '—'}</div>
+          <div class="fact"><b>এন্ট্রি</b>${esc(a.entry.name || '—')}</div>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="act-verify" type="button" title="তালিকার ট্যাবে সাইটের যাচাই উইন্ডো খুলবে, সমস্যাগুলো মন্তব্যে বসানো থাকবে — স্ট্যাটাস বেছে আপনি সংরক্ষণ চাপবেন">✔ যাচাই উইন্ডো খুলুন</button>
+          <button class="btn" id="act-copy" type="button">📋 মন্তব্য কপি</button>
+          <button class="btn" id="act-form" type="button" title="খানায় গিয়ে মিলিয়ে নেওয়ার A4 ফর্ম: সদস্য-তালিকা, প্রতিটি অসঙ্গতির পাশে যাচাইয়ের ফল, মন্তব্য ও স্বাক্ষর">🖨 সরেজমিন যাচাই-ফর্ম</button>
+          <button class="btn" id="act-print" type="button">🖨 এই পাতা প্রিন্ট</button>
+          <button class="btn danger" id="act-del" type="button">মুছুন</button>
+        </div>
+      </div>
+      <div class="card"><div class="card-h"><h2>পারিবারিক গাছ <span class="pill">${toBn(a.members.length)} জন</span></h2>
+          ${evUrls(a).length ? `<button class="btn primary small" id="act-ev" type="button" title="প্রত্যেক জন্ম নিবন্ধন everify-তে আলাদা ট্যাবে — নম্বর ও জন্ম তারিখ বসানো থাকবে, ক্যাপচা আপনি দেবেন">🔎 সব জন্ম নিবন্ধন যাচাই (${toBn(evUrls(a).length)})</button>` : ''}</div>
+        ${treeHtml(a.members) || '<p class="muted">—</p>'}
+      </div>
+      <div class="card"><h2>অসঙ্গতি ও করণীয়</h2>
+        ${F.length ? `<div class="flags">${cats.map(c => `<div class="cat"><h3>${esc(c.name)}</h3>${c.list.map(f => `
+          <div class="flag"><div><span class="chip sev-${f.sev}">${f.sev}</span><span class="code">${f.code}</span></div>
+          <div><div>${esc(f.msg)}${f.batch ? '<span class="tag">ব্যাচ</span>' : ''}${f.field ? '<span class="tag">সরেজমিন</span>' : ''}</div>${f.fix ? `<div class="fix">${esc(f.fix)}</div>` : ''}</div></div>`).join('')}</div>`).join('')}</div>`
+          : '<p class="clean">✔ কোনো অসঙ্গতি পাওয়া যায়নি।</p>'}
+      </div>
+      <div class="card"><h2>আবেদন ও কার্যক্রম</h2>${kv({...(S.top || {}), ...(S.program || {}), 'পিডিএফ প্রস্তুতির সময়': (a.prepText || '').replace(/^.*?:\s*/, '')})}</div>
+      <div class="card"><h2>ব্যক্তিগত তথ্য</h2>${kv(S.personal)}</div>
+      <div class="card"><h2>ঠিকানা</h2>${addrTable(a)}</div>
+      <div class="card"><h2>ব্যাংক / এমএফএস তথ্য</h2>${kv(S.bank)}</div>
+      <div class="card"><h2>পিএমটি তথ্য</h2>${kv(S.pmt)}</div>
+      <div class="card"><h2>অতিরিক্ত ভাতার তথ্য</h2>${kv(S.extra)}</div>
+      <div class="card"><h2>পরিবারের সদস্য — প্রত্যেকের সব তথ্য <span class="pill">${toBn(a.members.length)}</span></h2>
+        <div class="members">${memberBlocks(a)}</div>
+      </div>
+      <div class="card"><h2>অর্থ ব্যবহার</h2><div class="tbl-wrap"><table><thead><tr><th>খাত</th><th>পরিমাণ (টাকা)</th><th>অন্যান্য বিবরণ</th></tr></thead>
+        <tbody>${a.money.rows.map(r => `<tr><td>${esc(r.what)}</td><td class="num">${toBn(r.amt)}</td><td>${esc(r.other)}</td></tr>`).join('')}
+        <tr><th>মোট</th><th class="num">${a.money.total != null ? toBn(a.money.total) : '—'}</th><th></th></tr></tbody></table></div></div>
+      <div class="card"><h2>এন্ট্রি ব্যবহারকারীর তথ্য</h2>${kv(S.entry)}</div>
+      ${otherSecs.map(k => `<div class="card"><h2>${esc(SECTION_NAMES[k] || k)}</h2>${kv(S[k])}</div>`).join('')}
+      ${a.warnings.length ? `<p class="muted small">পড়ার সময় নোট: ${a.warnings.map(esc).join(' · ')}</p>` : ''}`;
+    $('#act-verify').onclick = () => sendVerify(selected);
+    $('#act-copy').onclick = () => { navigator.clipboard.writeText(commentText(selected)).then(() => status('মন্তব্য কপি হয়েছে।')); };
+    if ($('#act-ev')) $('#act-ev').onclick = () => chrome.runtime.sendMessage({type: 'openTabs', urls: evUrls(a)});
+    $('#act-form').onclick = () => openFieldForm(selected);
+    $('#act-print').onclick = () => window.print();
+    $('#act-del').onclick = () => { if (!confirm(`আবেদন ${toBn(selected)} এই তালিকা থেকে মুছবেন?`)) return; delete apps[selected]; selected = null; saveApps(); render(); };
+  }
+  // ───────────── A4 field-verification form (opens in a new tab; print from there) ─────────────
+  function openFieldForm(id) {
+    const x = apps[id]; if (!x) return;
+    const a = x.app, ap = a.applicant, ph = a.photos || {}, P = allFlags(id).filter(f => f.w > 0);
+    const area = [a.perm && (a.perm.village || a.perm.address), a.perm && a.perm.ward != null ? 'ওয়ার্ড ' + toBn(a.perm.ward) : '', a.perm && a.perm.union, a.perm && a.perm.upazila, a.perm && a.perm.district].filter(Boolean).join(', ');
+    const img = (s, l) => `<figure>${s ? `<img src="${s}" alt="${esc(l)}">` : '<div class="nophoto">ছবি নেই</div>'}<figcaption>${esc(l)}</figcaption></figure>`;
+    const today = new Date();
+    const html = `<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>${esc(ap.nameBn || 'খানা')} — সরেজমিন যাচাই-ফর্ম</title><style>
+@font-face{font-family:"F Purno";src:local("Purno Regular"),local("Purno"),local("BCC Purno Regular");size-adjust:130%;unicode-range:U+0980-09FF}
+@font-face{font-family:"F Purno";src:local("Purno Bold"),local("BCC Purno Bold");font-weight:700;size-adjust:130%;unicode-range:U+0980-09FF}
+*{box-sizing:border-box}body{margin:0;background:#eef1f5;color:#1f2430;font:15px/1.55 Arial,"F Purno","Nirmala UI",sans-serif}
+.bar{position:sticky;top:0;display:flex;gap:12px;align-items:center;padding:10px 20px;background:#0f2f57;color:#fff}
+.bar button{font:inherit;font-weight:700;padding:6px 16px;border-radius:8px;border:0;background:#fff;color:#0f2f57;cursor:pointer}
+.page{max-width:820px;margin:18px auto;background:#fff;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:28px 32px}
+h1{font-size:21px;margin:0}h2{font-size:16px;color:#1d4f8f;margin:20px 0 8px;padding-bottom:4px;border-bottom:2px solid #dbe4f0}
+.top{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:start;border-bottom:1px solid #e3e6eb;padding-bottom:12px}.sub{color:#6b7280;font-size:13px}
+.ph{display:flex;gap:8px}.ph figure{margin:0;text-align:center}.ph img,.nophoto{display:block;height:92px;max-width:160px;object-fit:cover;border:1px solid #e3e6eb;border-radius:4px}
+.nophoto{width:86px;display:flex;align-items:center;justify-content:center;color:#6b7280;font-size:12px;background:#f7f8fa}.ph figcaption{font-size:11.5px;color:#6b7280}
+.info{display:grid;grid-template-columns:110px 1fr 110px 1fr;gap:4px 12px;margin-top:12px;font-size:14px}.info dt{color:#6b7280}.info dd{margin:0}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid #cfd6e0;padding:6px 8px;vertical-align:top;text-align:left}th{background:#eaf0f8}
+td.c{text-align:center;width:70px}.en{font-size:12px;color:#6b7280}td.res{width:175px}td.res label{display:block;font-size:13px}td p{margin:2px 0}
+.sev{display:inline-block;font-size:11px;font-weight:700;padding:0 6px;border-radius:4px}.s4,.s3{background:#fde2e1;color:#b42318}.s2{background:#fef3c7;color:#92400e}.s1{background:#e0ecff;color:#1d5fc4}
+.lines div{border-bottom:1px dashed #b8c0cc;height:28px}.sign{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:34px;text-align:center;font-size:13px}.sign div{border-top:1px solid #1f2430;padding-top:4px}
+.note{margin-top:16px;font-size:12px;color:#6b7280}
+@media print{body{background:#fff}.bar{display:none}.page{box-shadow:none;margin:0;max-width:none;padding:10mm 12mm}@page{size:A4;margin:0}}
+</style></head><body><div class="bar"><b>সরেজমিন যাচাই-ফর্ম</b><button onclick="print()">প্রিন্ট করুন</button></div>
+<div class="page"><div class="top"><div><h1>সরেজমিন যাচাই-ফর্ম</h1><div class="sub">সমাজসেবা অধিদপ্তর · ফ্যামিলি কার্ড আবেদন</div></div>
+<div class="ph">${img(ph.photo, 'আবেদনকারী')}${img(ph.house, 'বাসা')}</div></div>
+<dl class="info"><dt>আবেদনকারী</dt><dd>${esc(ap.nameBn)}<div class="en">${esc(ap.nameEn)}</div></dd><dt>আবেদন আইডি</dt><dd>${toBn(a.id)}</dd>
+<dt>পিতা</dt><dd>${esc(ap.fatherBn)}</dd><dt>মোবাইল</dt><dd>${esc(ap.mobile || '')}</dd><dt>ঠিকানা</dt><dd style="grid-column:span 3">${esc(area)}</dd>
+<dt>তথ্যসংগ্রাহক</dt><dd style="grid-column:span 3">${esc(a.entry.name || '')}</dd></dl>
+<h2>সদস্য-তালিকা (খানায় মিলিয়ে নিন)</h2><table><thead><tr><th>#</th><th>নাম</th><th>সম্পর্ক</th><th>বয়স</th><th>মিলেছে</th></tr></thead><tbody>
+${a.members.map((m, i) => `<tr><td>${toBn(i + 1)}</td><td>${esc(m.nameBn)}<div class="en">${esc(m.nameEn)}</div></td><td>${esc(m.rel)}</td><td>${m.age != null ? toBn(m.age) : ''}</td><td class="c">☐</td></tr>`).join('')}</tbody></table>
+<h2>যা যাচাই করবেন</h2><table><thead><tr><th>#</th><th>অসঙ্গতি ও করণীয়</th><th>যাচাইয়ের ফল</th></tr></thead><tbody>
+${P.length ? P.map((f, i) => `<tr><td>${toBn(i + 1)}</td><td><span class="sev s${f.w}">${f.sev}</span><p><b>✖</b> ${esc(f.msg)}</p>${f.fix ? `<p><b>✔</b> ${esc(f.fix)}</p>` : ''}</td>
+<td class="res"><label>☐ সঠিক পাওয়া গেছে</label><label>☐ সংশোধন প্রয়োজন</label><label>☐ খানা পাওয়া যায়নি</label></td></tr>`).join('')
+ : '<tr><td colspan="3" style="text-align:center;color:#6b7280">কোনো অসঙ্গতি নেই — সদস্য-তালিকা ও ছবি মিলিয়ে নিন।</td></tr>'}</tbody></table>
+<h2>সার্বিক মন্তব্য</h2><div class="lines"><div></div><div></div><div></div></div>
+<div class="sign"><div>যাচাইকারীর নাম</div><div>পদবি</div><div>তারিখ</div><div>স্বাক্ষর</div></div>
+<p class="note">এটি তথ্য যাচাইয়ের ফর্ম, কারও বিরুদ্ধে ব্যবস্থার সুপারিশ নয়; প্রতিটি অসঙ্গতির নির্দোষ ব্যাখ্যাও থাকতে পারে — যা পাওয়া গেছে তা-ই লিখুন। তৈরি: ${toBn(today.getDate())}/${toBn(today.getMonth() + 1)}/${toBn(today.getFullYear())}</p>
+</div></body></html>`;
+    const url = URL.createObjectURL(new Blob([html], {type: 'text/html'}));
+    window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+  }
+  const SECTION_NAMES = {top: 'আবেদন', program: 'কার্যক্রমের তথ্য', personal: 'ব্যক্তিগত তথ্য', perm: 'স্থায়ী ঠিকানা', coll: 'তথ্য সংগ্রহের ঠিকানা',
+    bank: 'ব্যাংক / এমএফএস', pmt: 'পিএমটি তথ্য', extra: 'অতিরিক্ত ভাতার তথ্য', entry: 'এন্ট্রি ব্যবহারকারী', nominee: 'নমিনি'};
+  const problemsOf = id => allFlags(id).filter(f => f.w > 0 && !NOT_DATA.has(f.code)).map(f => ({lvl: f.w >= 3 ? 'bad' : 'warn', t: f.msg, fix: f.fix}));
+  const commentText = id => problemsOf(id).map(p => `✖ ${p.t}` + (p.fix ? `\n✔ ${p.fix}` : '')).join('\n\n');
+  function sendVerify(id) {
+    chrome.runtime.sendMessage({type: 'knVerify', id, problems: problemsOf(id)}, r => {
+      if (chrome.runtime.lastError || !r || !r.ok) status('fc.bhata.gov.bd-এর তালিকার পাতা খোলা পাওয়া যায়নি — তালিকাটি খোলা রেখে আবার চাপুন।', true);
+      else status('তালিকার ট্যাবে যাচাই উইন্ডো খোলা হচ্ছে — স্ট্যাটাস বেছে "সংরক্ষণ" চাপুন।');
+    });
+  }
+
+  // ───────────── batch & ward ─────────────
+  function renderBatch() {
+    const list = Object.values(apps).map(x => x.app);
+    const W = R.wardStats(list);
+    const bf = Object.entries(batchFlags).flatMap(([id, F]) => F.map(f => ({id, ...f})));
+    const allowed = String(settings.allowedWards).split(/[,\s]+/).map(s => +P.digits(s)).filter(Boolean);
+    $('#batch').innerHTML = `
+      <div class="card"><h2>ওয়ার্ড-ভিত্তিক সারাংশ</h2><div class="tbl-wrap"><table>
+        <thead><tr><th>ওয়ার্ড</th><th>আবেদন</th><th>অনুমোদিত?</th><th>০১ জানুয়ারি জন্মতারিখ</th><th>বয়সের Whipple সূচক</th></tr></thead>
+        <tbody>${W.map(s => `<tr><td>${s.ward != null ? toBn(s.ward) : '—'}</td><td class="num">${toBn(s.apps)}</td>
+          <td>${allowed.length ? (allowed.includes(s.ward) ? '✔' : '<span class="chip sev-উচ্চ">না</span>') : '—'}</td>
+          <td class="num">${toBn(s.jan1Pct)}%${s.jan1Pct >= 20 ? ' <span class="chip sev-মধ্যম">বেশি</span>' : ''}</td>
+          <td class="num">${s.whipple == null ? '<span class="muted">কমপক্ষে ২০ জন লাগে</span>' : toBn(s.whipple) + (s.whipple >= 175 ? ' <span class="chip sev-উচ্চ">খুবই আনুমানিক</span>' : s.whipple >= 125 ? ' <span class="chip sev-মধ্যম">আনুমানিক</span>' : ' ✔')}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">এখনো কোনো আবেদন নেই।</td></tr>'}</tbody>
+      </table></div>
+      <p class="muted">Whipple: ২৩–৬২ বছর বয়সীদের মধ্যে ০/৫-এ শেষ হওয়া বয়সের আধিক্য (১০০ = স্বাভাবিক; ১২৫+ আনুমানিক বয়স; ১৭৫+ খুবই আনুমানিক)।</p></div>
+      <div class="card"><h2>আবেদনগুলোর পারস্পরিক মিল <span class="pill">${toBn(bf.length)}</span></h2>
+        ${bf.length ? `<div class="tbl-wrap"><table><thead><tr><th>আবেদন</th><th>তীব্রতা</th><th>নিয়ম</th><th>বিবরণ</th></tr></thead><tbody>
+          ${bf.sort((a, b) => b.w - a.w).map(f => `<tr><td><a href="#" data-open="${esc(f.id)}">${toBn(f.id)}</a></td><td><span class="chip sev-${f.sev}">${f.sev}</span></td><td>${f.code}</td><td>${esc(f.msg)}</td></tr>`).join('')}
+        </tbody></table></div>` : '<p class="muted">এখন পর্যন্ত যাচাই করা আবেদনগুলোর মধ্যে একই পরিচয় নম্বর, মোবাইল, হিসাব, পিতা-মাতা বা প্রায় হুবহু উত্তর পাওয়া যায়নি।</p>'}
+      </div>`;
+    $('#batch').querySelectorAll('[data-open]').forEach(a => a.onclick = e => { e.preventDefault(); selected = a.dataset.open; showTab('apps'); render(); });
+  }
+
+  // ───────────── every rule in use ─────────────
+  function renderRules() {
+    const C = self.KN_CATALOG || [];
+    const n = C.reduce((s, [, list]) => s + list.length, 0);
+    $('#rules').innerHTML = `
+      <div class="card"><h2>যেভাবে ভুল ধরা হয়</h2>
+        <ol>
+          <li>প্রিভিউ পাতার <b>"আবেদন ডাউনলোড করুন"</b> চাপলে সাইট ব্রাউজারের ভেতরেই পিডিএফটি বানায় (<code>blob:</code> লিংক)। হেল্পার সেই মুহূর্তে পিডিএফটি ধরে — ডাউনলোড বা ফাইল বাছাই লাগে না। 🧾 চেক এই বোতামটি নিজেই চাপে।</li>
+          <li>পিডিএফের সব পাতা পড়া হয়। এর বাংলা লেখা ভাঙা থাকে (যুক্তাক্ষর বাদ পড়ে, ি/ে আগে বসে) — Kalpurush ফন্টের নিজের টেবিল দিয়ে মেরামত করে স্বাভাবিক বাংলা বানানো হয়।</li>
+          <li>প্রতিটি ঘর তার লেবেলের সাথে মিলিয়ে সাজানো হয়: ব্যক্তিগত তথ্য, দুই ঠিকানা, ব্যাংক, পিএমটি, অতিরিক্ত তথ্য, প্রত্যেক সদস্য, অর্থ ব্যবহার, এন্ট্রি ব্যবহারকারী।</li>
+          <li>তারপর নিচের ${toBn(n)}টি নিয়ম চলে — ফর্মের উত্তরগুলো পরস্পরের সাথে, আপনার শর্তের সাথে, আর আগে যাচাই করা আবেদনগুলোর সাথে মেলে কি না। ফ্ল্যাগ মানে "যাচাই দরকার", জালিয়াতি নয়।</li>
+        </ol>
+        <p class="muted">তীব্রতা ও ঝুঁকি-স্কোর: গুরুতর = ৪, উচ্চ = ৩, মধ্যম = ২, নিম্ন = ১, তথ্য = ০ (স্কোর হলো আবেদনের সব ফ্ল্যাগের যোগফল)। নিয়ম ও সংখ্যা family_card_rules_master.xlsx থেকে; "আপনার" লেখা নিয়মগুলো আপনার যোগ করা। অঙ্কগুলো (ওয়ার্ড, পোস্ট কোড, মোট ব্যয়, গ্রাম-তালিকা) সেটিংস ট্যাবে বদলানো যায়।</p>
+      </div>
+      ${C.map(([cat, list]) => `<div class="card"><h2>${esc(cat)} <span class="pill">${toBn(list.length)}</span></h2><div class="tbl-wrap"><table>
+        <thead><tr><th>নিয়ম</th><th>তীব্রতা</th><th>কী দেখা হয়</th><th>উৎস</th></tr></thead>
+        <tbody>${list.map(([code, sev, text, src]) => `<tr><td class="num">${code}</td><td>${sev.split('/').map(s => `<span class="chip sev-${s}">${s}</span>`).join(' ')}</td><td>${esc(text)}</td><td>${esc(src)}</td></tr>`).join('')}</tbody>
+      </table></div></div>`).join('')}
+      <div class="card"><h2>যা পিডিএফ থেকে দেখা হয় না</h2><ul>${(self.KN_NOT_CHECKED || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
+  }
+
+  // ───────────── export ─────────────
+  function exportXls() {
+    const ids = visibleIds();
+    if (!ids.length) return status('রপ্তানি করার মতো আবেদন নেই।', true);
+    const head = ['আবেদন আইডি', 'আবেদনের তারিখ', 'আবেদনকারী', 'Name', 'মোবাইল', 'ওয়ার্ড', 'গ্রাম/ঠিকানা', 'সদস্য', 'মোট ব্যয়', 'স্কোর', 'গুরুতর', 'উচ্চ', 'মধ্যম', 'নিম্ন', 'অসঙ্গতি', 'এন্ট্রি ইউজার'];
+    const rows = ids.map(id => { const a = apps[id].app, F = allFlags(id), c = R.counts(F);
+      return [id, a.appDateText, a.applicant.nameBn, a.applicant.nameEn, a.applicant.mobile, a.perm?.ward ?? '', (a.perm?.village || a.perm?.address || ''), a.members.length, a.money.total ?? '', R.score(F), c['গুরুতর'], c['উচ্চ'], c['মধ্যম'], c['নিম্ন'],
+        F.filter(f => f.w > 0).map(f => `[${f.sev}] ${f.msg}`).join('<br>'), a.entry.userId]; });
+    const cell = v => `<td style="mso-number-format:'\\@';vertical-align:top">${esc(v).replace(/&lt;br&gt;/g, '<br>')}</td>`;
+    const html = `<html><head><meta charset="utf-8"></head><body><table border="1"><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(cell).join('')}</tr>`).join('')}</table></body></html>`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + html], {type: 'application/vnd.ms-excel'}));
+    a.download = `khana-nirikkha-${new Date().toISOString().slice(0, 10)}.xls`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }
+
+  // ───────────── settings ─────────────
+  function fillSettings() {
+    const f = $('#settings');
+    Object.entries(settings).forEach(([k, v]) => { const el = f.elements[k]; if (!el) return; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
+  }
+  $('#settings').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target, s = {...settings};
+    Object.keys(R.DEFAULTS).forEach(k => { const el = f.elements[k]; if (!el) return; s[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value; });
+    settings = s;
+    await store.set({kn_settings: s});
+    recheckAll(); render();
+    status('✔ সংরক্ষণ হয়েছে, সব আবেদন নতুন সেটিংসে আবার যাচাই করা হয়েছে।');
+  };
+  $('#reset').onclick = () => { settings = {...R.DEFAULTS}; fillSettings(); status('ডিফল্ট মান বসানো হয়েছে — "সংরক্ষণ" চাপুন।'); };
+  // remove every stored result (and anything still waiting in the inbox); nothing on the site is touched
+  const clearAll = async () => {
+    const n = Object.keys(apps).length;
+    if (!n) return status('মোছার মতো কিছু নেই।');
+    if (!confirm(`যাচাই করা ${toBn(n)}টি আবেদনের ফলাফল এই ব্রাউজার থেকে মুছে যাবে (সাইটের আবেদনের কিছু হবে না)। নিশ্চিত?`)) return;
+    apps = {}; selected = null; fresh.clear();
+    await saveApps(); await store.set({kn_inbox: []});
+    render(); status('✔ সব মুছে ফেলা হয়েছে।');
+  };
+  $('#clear').onclick = clearAll;
+  $('#del-all').onclick = clearAll;
+
+  // ───────────── tabs, list events, files ─────────────
+  function showTab(t) {
+    document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+    document.querySelectorAll('.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + t));
+    if (t === 'batch') renderBatch();
+    if (t === 'rules') renderRules();
+  }
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+  $('#items').addEventListener('click', e => { const li = e.target.closest('li[data-id]'); if (!li) return; selected = li.dataset.id; fresh.delete(selected); render(); });
+  $('#items').addEventListener('keydown', e => {
+    const li = e.target.closest('li[data-id]'); if (!li) return;
+    if (e.key === 'Enter') { selected = li.dataset.id; fresh.delete(selected); render(); $(`#items li[data-id="${CSS.escape(selected)}"]`)?.focus(); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); (e.key === 'ArrowDown' ? li.nextElementSibling : li.previousElementSibling)?.focus(); }
+  });
+  ['#q', '#f-sev', '#f-sort'].forEach(s => $(s).addEventListener('input', renderList));
+  $('#file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+  $('#export').onclick = exportXls;
+  $('#blob-form').onsubmit = e => {
+    e.preventDefault();
+    const url = $('#blob').value.trim();
+    if (!/^blob:https:\/\/fc\.bhata\.gov\.bd\//.test(url)) return status('লিংকটি blob:https://fc.bhata.gov.bd/… ধরনের হতে হবে।', true);
+    status('লিংক থেকে পিডিএফ আনা হচ্ছে…');
+    chrome.runtime.sendMessage({type: 'knFetchBlob', url}, r => {
+      if (chrome.runtime.lastError || !r || !r.sent) status('fc.bhata.gov.bd-এর কোনো ট্যাব খোলা নেই। যে ট্যাবে পিডিএফটি তৈরি হয়েছিল সেটি খোলা রাখুন।', true);
+    });
+    setTimeout(() => { if ($('#status').textContent.startsWith('লিংক থেকে')) status('পিডিএফটি পাওয়া যায়নি — যে ট্যাবে এটি তৈরি হয়েছিল সেটি বন্ধ বা অন্য পাতায় চলে গেছে। সাইটে পিডিএফটি আবার খুলুন।', true); }, 8000);
+    $('#blob').value = '';
+  };
+  let dragN = 0;
+  window.addEventListener('dragenter', e => { if ([...e.dataTransfer.types].includes('Files')) { dragN++; $('#drop').hidden = false; } });
+  window.addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; $('#drop').hidden = true; } });
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => { e.preventDefault(); dragN = 0; $('#drop').hidden = true; addFiles([...e.dataTransfer.files]); });
+
+  // small index for the list pages on the site: "✔ n বার · score" beside each checked row, and its result panel there
+  let idxT;
+  function writeIndex() {
+    clearTimeout(idxT);
+    idxT = setTimeout(() => {
+      const idx = {};
+      Object.entries(apps).forEach(([id, x]) => {
+        const F = allFlags(id).filter(f => !NOT_DATA.has(f.code));   // score and marks: data problems only
+        idx[id] = {n: x.checks || 1, at: x.at, score: R.score(F), lvl: level(F), counts: R.counts(F), name: x.app.applicant.nameBn || x.app.applicant.nameEn || '',
+          // for the list page's print: where the household is
+          ward: (x.app.coll && x.app.coll.ward != null ? x.app.coll.ward : x.app.perm && x.app.perm.ward) ?? null,
+          nid: x.app.applicant.nid || '', dob: x.app.applicant.dobText || '',
+          // household members, for the list page's print (name + relation)
+          members: (x.app.members || []).map(m => ({n: m.nameBn || m.nameEn || '', r: m.rel === 'নিজ' ? 'নিজ' : (m.rel || '')})),
+          husband: ((x.app.members || []).find(z => z.rel === 'স্বামী') || {}).nameBn || '',
+          father: x.app.applicant.fatherBn || x.app.applicant.fatherEn || '', mobile: x.app.applicant.mobile || '',
+          village: (x.app.coll && (x.app.coll.village || x.app.coll.address)) || (x.app.perm && (x.app.perm.village || x.app.perm.address)) || '',
+          top: F.filter(f => f.w > 0 && !NOT_DATA.has(f.code)).slice(0, 12).map(f => ({sev: f.sev, w: f.w, cat: f.cat, msg: f.msg, fix: f.fix}))};
+      });
+      store.set({kn_index: idx});
+    }, 150);
+  }
+  function render() {
+    batchFlags = R.batch(Object.values(apps).map(x => x.app), settings);
+    writeIndex();
+    renderList(); renderDetail();
+    if ($('#tab-batch').classList.contains('on')) renderBatch();
+  }
+
+  // opened from a list page as audit.html#<application id>
+  window.addEventListener('hashchange', () => { const w = decodeURIComponent(location.hash.slice(1)); if (w && apps[w]) { selected = w; fresh.delete(w); showTab('apps'); render(); } });
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area !== 'local') return;
+    if (ch.kn_inbox && (ch.kn_inbox.newValue || []).length) processInbox();
+    const slots = Object.keys(ch).filter(k => k.startsWith('kn_in_') && ch[k].newValue);
+    if (slots.length) { slots.forEach(k => pendingIn.add(k)); processInbox(); }
+    if (ch.kn_lookups) lookups = null;
+    Object.keys(ch).filter(k => k.startsWith('kn_cmp_') && ch[k].newValue).forEach(compareSlot);
+    if (ch.kn_notes) { notes = ch.kn_notes.newValue || {}; renderDetail(); }
+  });
+
+  (async () => {
+    await load();
+    fillSettings();
+    const ids = Object.keys(apps).sort((a, b) => apps[b].at - apps[a].at);
+    const want = decodeURIComponent(location.hash.slice(1));
+    selected = (want && apps[want]) ? want : (ids[0] || null);
+    render();
+    await scanSlots();                 // PDFs that arrived while this page was closed
+    processInbox();
+  })();
+})();

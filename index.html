@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSS Helper</title>
+<meta name="description" content="ফ্যামিলি কার্ড (fc.bhata.gov.bd) সহায়ক — যেকোনো ব্রাউজারে, ট্যাব বা মোবাইলেও">
+<style>
+  :root{--bg:#f5f7fb;--card:#fff;--ink:#16233a;--muted:#5b6b82;--acc:#14365f;--acc2:#2563eb;--line:#e2e8f0}
+  @media (prefers-color-scheme: dark){:root{--bg:#0f172a;--card:#16213a;--ink:#e6edf7;--muted:#9fb0c8;--acc:#93c5fd;--acc2:#60a5fa;--line:#26344f}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif}
+  main{max-width:760px;margin:0 auto;padding:28px 16px 60px}
+  h1{font-size:28px;margin:0 0 4px;color:var(--acc)}
+  .sub{color:var(--muted);margin:0 0 24px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:16px 0}
+  h2{font-size:19px;margin:0 0 10px}
+  ol{margin:0;padding-left:22px} li{margin:6px 0}
+  .bm{display:inline-block;padding:10px 18px;border-radius:24px;background:var(--acc);color:#fff;text-decoration:none;font-weight:700;cursor:grab}
+  @media (prefers-color-scheme: dark){.bm{color:#0f172a}}
+  textarea{width:100%;height:92px;font:13px/1.4 ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink)}
+  button{font:inherit;padding:7px 16px;border-radius:8px;border:1px solid var(--acc2);background:transparent;color:var(--acc2);cursor:pointer;margin-top:8px}
+  .note{color:var(--muted);font-size:15px}
+  code{background:var(--bg);padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<main>
+  <h1>DSS Helper</h1>
+  <p class="sub">ফ্যামিলি কার্ড (fc.bhata.gov.bd) সহায়ক — খানা নিরীক্ষা, সব আবেদন চেক, প্রিন্ট, নোট। এক্সটেনশন ছাড়াই, যেকোনো ব্রাউজারে: ট্যাব, মোবাইল বা পিসি।</p>
+
+  <section>
+    <h2>কীভাবে কাজ করে</h2>
+    <p>fc.bhata.gov.bd-তে লগইন করে বুকমার্কটি চাপলে সহায়কটি <b>ওই পাতার ভেতরেই</b> চালু হয় — আপনার নিজের লগইনে। আবেদনের তথ্য শুধু আপনার ডিভাইস আর সরকারি সার্ভারের মধ্যেই থাকে; এই সাইটে (fc.aishik.bd) কিছুই আসে না, এখান থেকে শুধু সহায়কের কোড যায়।</p>
+    <p class="note">চেকের ফল ও নোট প্রতিটি ডিভাইসের ব্রাউজারে আলাদা জমা থাকে।</p>
+  </section>
+
+  <section>
+    <h2>পিসিতে (Chrome / Edge / Firefox)</h2>
+    <ol>
+      <li>বুকমার্ক বার দেখান (Ctrl+Shift+B)।</li>
+      <li>এই বোতামটি টেনে বুকমার্ক বারে ছেড়ে দিন: <a class="bm" id="bm" href="#">DSS Helper</a></li>
+      <li>fc.bhata.gov.bd-তে লগইন করে আবেদনের তালিকা খুলুন → বুকমার্কটি চাপুন।</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>ট্যাব / মোবাইলে (Android Chrome)</h2>
+    <ol>
+      <li>নিচের কোডটি কপি করুন: <br><textarea id="code" readonly></textarea><br><button type="button" id="copy">কোড কপি করুন</button></li>
+      <li>এই পাতাটি বুকমার্ক করুন (⋮ → ☆)। তারপর বুকমার্কটি এডিট করুন: নাম দিন <code>DSS</code>, আর URL-এর জায়গায় কপি করা কোডটি বসান।</li>
+      <li>fc.bhata.gov.bd-তে লগইন করে তালিকা খুলুন → ঠিকানার ঘরে <code>DSS</code> লিখুন → নিচে বুকমার্কটি (☆ DSS) দেখা গেলে সেটিতে চাপুন।</li>
+    </ol>
+    <p class="note">পাতা রিফ্রেশ করলে সহায়ক বন্ধ হয়ে যায় — আবার বুকমার্কটি চাপুন। জমানো ফল ও নোট থেকে যায়।</p>
+  </section>
+</main>
+<script>
+  const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+  const code = "javascript:(function(){var s=document.createElement('script');s.src='" + base + "web/loader.js?'+Date.now();document.body.appendChild(s)})()";
+  document.getElementById('bm').href = code;
+  document.getElementById('bm').onclick = e => { e.preventDefault(); alert('এটি চাপবেন না — বুকমার্ক বারে টেনে নিয়ে যান। তারপর fc.bhata.gov.bd-তে গিয়ে চাপুন।'); };
+  const ta = document.getElementById('code'); ta.value = code;
+  document.getElementById('copy').onclick = async () => { try { await navigator.clipboard.writeText(code); } catch (e) { ta.select(); document.execCommand('copy'); } document.getElementById('copy').textContent = '✔ কপি হয়েছে'; };
+</script>
+</body>
+</html>
