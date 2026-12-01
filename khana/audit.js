@@ -674,8 +674,8 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
           // for the list page's print: where the household is
           ward: (x.app.coll && x.app.coll.ward != null ? x.app.coll.ward : x.app.perm && x.app.perm.ward) ?? null,
           nid: x.app.applicant.nid || '', dob: x.app.applicant.dobText || '',
-          // household members, for the list page's print (name + relation)
-          members: (x.app.members || []).map(m => ({n: m.nameBn || m.nameEn || '', r: m.rel === 'নিজ' ? 'নিজ' : (m.rel || '')})),
+          // household members, for the list page's print (name + relation) and the 👤 search (any member: name or ID number)
+          members: (x.app.members || []).map(m => ({n: m.nameBn || m.nameEn || '', r: m.rel === 'নিজ' ? 'নিজ' : (m.rel || ''), e: m.nameEn || '', id: m.idNo || ''})),
           husband: ((x.app.members || []).find(z => z.rel === 'স্বামী') || {}).nameBn || '',
           father: x.app.applicant.fatherBn || x.app.applicant.fatherEn || '', mobile: x.app.applicant.mobile || '',
           village: (x.app.coll && (x.app.coll.village || x.app.coll.address)) || (x.app.perm && (x.app.perm.village || x.app.perm.address)) || '',

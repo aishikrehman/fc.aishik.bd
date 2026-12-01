@@ -610,13 +610,43 @@
     const bar = document.getElementById('dh-shown');
     if (bar) { bar.remove(); if (chkMode !== 'all') { chkMode = 'all'; clearTimeout(timer); timer = setTimeout(apply, 100); } }
   });
-  async function showNames({items, error}, q) {
-    const body = editBox(`👤 "${q}" নামে খোঁজা`);
+  // 👪 any household member, not only the applicant: their names (Bangla / English) and ID numbers come from the checks
+  // (kn_index), so applications not yet checked — or checked before member IDs were kept — are checked first
+  const memberHit = (e, q) => {
+    const nq = nameNorm(q), dq = digits(q).replace(/\D/g, ''), byId = /^\d{4,}$/.test(dq) && !/\D/.test(digits(q).replace(/[\s\-]/g, ''));
+    return (e.members || []).filter(m => byId ? m.id && m.id.includes(dq) : [m.n, m.e].some(v => v && nameNorm(v).includes(nq)));
+  };
+  const memberIdsKept = e => (e.members || []).every(m => 'id' in m);
+  async function showNames({items, error}, q, again) {
+    const title = `👤 "${q}" — আবেদনকারী বা যেকোনো সদস্য`;
+    const body = editBox(title);
     if (!items) { body.innerHTML = `<p>পুরো তালিকা আনা যায়নি${error ? ' (' + esc(error) + ')' : ''}।</p>`; return; }
-    const {list, nameKeys} = nameMatches(items, q);
-    if (!nameKeys.length) { body.innerHTML = '<p>সাইটের তথ্যে নামের ঘর পাওয়া যায়নি।</p>'; return; }
-    if (!list.length) { body.innerHTML = `<p>${toBn(items.length)}টি আবেদনের মধ্যে "${esc(q)}" নামে কাউকে পাওয়া যায়নি। বানান একটু ছোট করে (যেমন নামের প্রথম অংশ) আবার চেষ্টা করুন।</p>`; return; }
-    if (await showInTable(list, `👤 "${esc(q)}" নামে <b>${toBn(list.length)}টি</b> আবেদন — পুরো তালিকা (${toBn(items.length)}টি) থেকে`)) return;
+    const F = items.map(flatItem), K = fieldKeys(F);
+    // first: every application in the list must be checked (with member IDs) before members can be searched
+    if (!again && K.idKey) {
+      const need = F.filter(x => { const id = K.idOf(x, K.idKey), e = knIndex[id]; return id && !knDone[id] && (!e || !memberIdsKept(e)); });
+      if (need.length) {
+        body.innerHTML = `<p>${toBn(need.length)}টি আবেদন এখনো চেক হয়নি (বা সদস্যদের আইডি রাখা হয়নি) — আগে সেগুলো চেক হচ্ছে, শেষ হলে নিজে থেকেই খোঁজা হবে।</p>`;
+        await sleep(600);
+        const ok = await checkItems(need, K, title, true);
+        if (ok) { await sleep(2000); return showNames({items}, q, true); }
+      }
+    }
+    const {list: appl} = nameMatches(items, q);
+    const seen = new Set(appl.map(x => x.i)), mem = [];
+    if (K.idKey) F.forEach((x, i) => {
+      const id = K.idOf(x, K.idKey), e = knIndex[id]; if (!e) return;
+      const hits = memberHit(e, q).filter(m => m.r !== 'নিজ' || !seen.has(i));
+      if (!hits.length) return;
+      mem.push({i, id, hits});
+      if (!seen.has(i)) { seen.add(i); appl.push({i, id, name: e.name || '', others: '', col: ''}); }
+    });
+    const list = appl.sort((a, b) => a.i - b.i);
+    const unchecked = K.idKey ? F.filter(x => !knIndex[K.idOf(x, K.idKey)]).length : 0;
+    const left = unchecked ? ` · ${toBn(unchecked)}টি অচেকড আবেদনের সদস্য খোঁজা হয়নি` : '';
+    if (!list.length) { body.innerHTML = `<p>${toBn(items.length)}টি আবেদনের মধ্যে "${esc(q)}" নামে বা নম্বরে কাউকে পাওয়া যায়নি${left}। বানান একটু ছোট করে (যেমন নামের প্রথম অংশ) আবার চেষ্টা করুন।</p>`; return; }
+    const who = mem.slice(0, 6).map(x => x.hits.map(m => `${esc(m.n || m.e)} (${esc(m.r || 'সদস্য')})`).join(', ')).join(' · ') + (mem.length > 6 ? ' …' : '');
+    if (await showInTable(list, `👤 "${esc(q)}" — <b>${toBn(list.length)}টি</b> আবেদন, পুরো তালিকা (${toBn(items.length)}টি) থেকে${mem.length ? `<br><span class="dh-muted">সদস্য মিলেছে: ${who}</span>` : ''}${left}`)) return;
     body.innerHTML = `<p>${toBn(items.length)}টি আবেদনের মধ্যে <b>${toBn(list.length)}টি মিলেছে</b>। আইডি চাপলে সাইটের নিজের সার্চে সেটি বসিয়ে খোঁজা হবে।</p>
       <ol>${list.slice(0, 300).map(x => `<li><button type="button" class="id" data-id="${esc(x.id)}">${toBn(x.id)}</button> ${esc(x.name)}${x.others ? ` <span class="dh-muted">/ ${esc(x.others)}</span>` : ''}${x.col ? ` <span class="dh-muted">· ${esc(x.col)}</span>` : ''}</li>`).join('')}</ol>
       ${list.length > 300 ? `<p class="dh-muted">প্রথম ৩০০টি দেখানো হলো — নাম আরেকটু লিখে খুঁজুন।</p>` : ''}`;
@@ -1304,7 +1334,7 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
     if (L.ver == null) { draftStats(data.filter(d => inDate(d.i)), shown); return; }
     // application lists: the site's own filter does the filtering; the helper only adds "✎ সংশোধিত খুঁজুন"
     const st = document.getElementById('dh-stats');
-    const html = `<form id="dh-name-f" class="dh-namef" role="search"><input id="dh-name-q" type="search" placeholder="👤 নাম দিয়ে খুঁজুন (সব পাতা)" aria-label="আবেদনকারীর নাম দিয়ে খুঁজুন — বাংলা বা ইংরেজি" title="সাইটের সার্চে নাম দিয়ে খোঁজা যায় না — এখানে লিখে Enter চাপুন; পুরো তালিকা (সব পাতা) দেখে মিলগুলো দেখাবে"><button type="submit" class="dh-chip2">খুঁজুন</button></form>` +
+    const html = `<form id="dh-name-f" class="dh-namef" role="search"><input id="dh-name-q" type="search" placeholder="👤 নাম/আইডি — যেকোনো সদস্য (সব পাতা)" aria-label="আবেদনকারী বা পরিবারের যেকোনো সদস্যের নাম (বাংলা বা ইংরেজি) কিংবা জন্ম নিবন্ধন / এনআইডি নম্বর দিয়ে খুঁজুন" title="আবেদনকারী বা পরিবারের যেকোনো সদস্যের নাম বা জন্ম নিবন্ধন / এনআইডি নম্বর লিখে Enter চাপুন। পুরো তালিকা (সব পাতা) দেখা হয়; যেসব আবেদন এখনো চেক হয়নি সেগুলো আগে চেক হয়, তারপর মিলগুলো দেখায়।"><button type="submit" class="dh-chip2">খুঁজুন</button></form>` +
       `<button type="button" class="dh-chip2 edit" id="dh-find-edit" title="পুরো তালিকায় (সব পাতা) সংশোধিত আবেদন খুঁজুন — একবার প্রত্যাখ্যাত, তথ্যসংগ্রাহক ঠিক করে আবার পাঠিয়েছেন">✎ সংশোধিত খুঁজুন</button>` +
       `<button type="button" class="dh-chip2" id="dh-check-all" title="পুরো তালিকার (সব পাতা, সাইটের এখনকার ফিল্টারসহ) যেসব আবেদন এখনো চেক হয়নি — শুধু সেগুলো চেক">🧾 অচেকড সব চেক</button>` +
       `<button type="button" class="dh-chip2" id="dh-recheck-all" title="পুরো তালিকার সব আবেদন আবার চেক — আগে চেক হওয়াগুলোও (নতুন নিয়ম/সংশোধনের পর)">🔁 সব আবার চেক</button>` +
