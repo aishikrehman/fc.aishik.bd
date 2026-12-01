@@ -381,7 +381,7 @@
       (L.upd != null ? `<button type="button" class="dh-chip2 mid${on('stale', '3')}" data-f="stale:3">৩+ দিন <b>${toBn(old3)}</b></button>` +
         `<button type="button" class="dh-chip2 bad${on('stale', '7')}" data-f="stale:7">৭+ দিন <b>${toBn(old7)}</b></button>` : '');
     const st = document.getElementById('dh-stats');
-    if (st.innerHTML !== stats) st.innerHTML = stats;
+    if (st.dataset.h !== stats) { st.dataset.h = stats; st.innerHTML = stats; }
     bindCards(st);
   }
   async function copyDrafts() {
@@ -412,7 +412,7 @@
       (withVer ? `<td>${toBn(x.v)}</td><td class="${x.n - x.v ? 'warn' : ''}">${toBn(x.n - x.v)}</td>` : `<td class="${x.old ? 'warn' : ''}">${toBn(x.old)}</td>`) + '</tr>').join('');
     const html = `<table class="dh-sum"><thead><tr><th scope="col">তথ্যসংগ্রাহক (ক্লিকে ফিল্টার)</th><th scope="col">মোট</th>${head}</tr></thead><tbody>${rows}</tbody></table>`;
     const body = document.getElementById('dh-coll-body');
-    if (body.innerHTML !== html) body.innerHTML = html;
+    if (body.dataset.h !== html) { body.dataset.h = html; body.innerHTML = html; }
     if (!body.dataset.dh) { body.dataset.dh = 1;
       body.addEventListener('click', e => { const b = e.target.closest('[data-col]'); if (!b) return;
         S.col = S.col === b.dataset.col ? 'all' : b.dataset.col; save(); syncPanel(); apply(); }); }
@@ -1420,8 +1420,8 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
       `<select id="dh-tagf" class="dh-chip2" aria-label="যাচাইয়ের কারণ অনুযায়ী ছাঁকুন (সব পাতা)" title="নিবন্ধন / ফোনে যাচাইয়ের কারণ অনুযায়ী — পুরো তালিকা থেকে">` +
       [['', '🏷 কারণ: সব'], ['reg_any', 'নিবন্ধনে যেকোনো সমস্যা'], ...TAGS.filter(t => t.g === 'reg').map(t => [t.k, t.t]), ['ph_any', 'ফোনে যেকোনো সমস্যা'], ...TAGS.filter(t => t.g === 'ph').map(t => [t.k, t.t])]
         .map(([k, t]) => `<option value="${k}" ${chkMode === 'tag:' + k ? 'selected' : ''}>${t}</option>`).join('') + `</select>`;
-    if (st.innerHTML !== html) {
-      st.innerHTML = html;
+    if (st.dataset.h !== html) {
+      st.dataset.h = html; st.innerHTML = html;
       st.querySelector('#dh-find-edit').onclick = findEdited;
       st.querySelector('#dh-print-rem').onclick = printRemarks;
       st.querySelector('#dh-check-page').onclick = checkPage;
@@ -3198,7 +3198,7 @@ draw();
   }
   // Re-run only for changes that matter: new/removed content (rows, dialogs, pages) and a dialog opening/closing.
   // Mouse ripples, tooltips, menus and the helper's own panels are ignored, so hovering and clicking stay light.
-  const IGNORE = '#dh-panel,#dh-pv,#dh-report,#dh-selbar,#dh-skip,td.dh-kncol,td.dh-regcol,td.dh-phcol,#dh-tag-pop,#dh-note-pop,#dh-shown,#dh-edit-box,#dh-batch,.v-ripple__container,.v-tooltip__content,.v-menu__content,.v-overlay';
+  const IGNORE = '#dh-panel,#dh-pv,#dh-report,#dh-selbar,#dh-skip,td.dh-kncol,td.dh-regcol,td.dh-phcol,#dh-tag-pop,#dh-note-pop,#dh-shown,#dh-edit-box,#dh-mem-box,#dh-batch,.v-ripple__container,.v-tooltip__content,.v-menu__content,.v-overlay';
   const isNoise = n => n.nodeType !== 1 || (n.classList && (n.classList.contains('v-ripple__container') || n.classList.contains('v-ripple__animation')));
   const matters = m => {
     const t = m.target;
@@ -3207,6 +3207,42 @@ draw();
     if (m.type === 'attributes') return t.classList.contains('v-dialog') || t.classList.contains('v-window-item') || t.classList.contains('v-select');
     return [...m.addedNodes, ...m.removedNodes].some(n => !isNoise(n));
   };
+  // ── no emoji pictures in the helper: the site's own line icons (Material Design Icons, already on the page) ──
+  // Pictures in text become <i class="mdi …">; in tooltips, labels and dropdown items (which cannot hold icons) they are
+  // simply left out. ✔ / ✖ stay: they are marks, not pictures.
+  const ICONS = {'🧾': 'clipboard-check-outline', '📋': 'clipboard-text-outline', '🏷': 'tag-outline', '📅': 'calendar-blank-outline',
+    '🔎': 'magnify', '⚙': 'cog-outline', '⬇': 'download', '📝': 'note-edit-outline', '👤': 'account', '👪': 'account-group',
+    '🔒': 'lock', '🔓': 'lock-open-variant-outline', '🙈': 'eye-off-outline', '🖨': 'printer', '🔁': 'refresh', '📞': 'phone',
+    '✅': 'check-circle', '⏳': 'timer-sand', '⚠': 'alert-outline', '📄': 'file-document-outline', '💬': 'comment-outline',
+    '🖥': 'monitor', '✎': 'pencil', '📂': 'folder-open-outline', '🗑': 'delete-outline', '⚖': 'scale-balance', '🏠': 'home-outline'};
+  const ICON_RE = new RegExp('(' + Object.keys(ICONS).join('|') + ')\uFE0F?', 'g');
+  const HELPER = '[id^="dh-"],td.dh-kncol,td.dh-idcell,.dh-kn,.dh-tags';
+  function iconize(root) {
+    const els = [root, ...root.querySelectorAll('[title],[aria-label],[placeholder]')];
+    els.forEach(el => ['title', 'aria-label', 'placeholder'].forEach(a => {
+      const v = el.getAttribute && el.getAttribute(a);
+      if (v && ICON_RE.test(v)) { ICON_RE.lastIndex = 0; el.setAttribute(a, v.replace(ICON_RE, '').replace(/^\s+/, '').replace(/\s{2,}/g, ' ')); }
+      ICON_RE.lastIndex = 0;
+    }));
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), hits = [];
+    for (let n = w.nextNode(); n; n = w.nextNode()) { ICON_RE.lastIndex = 0; if (ICON_RE.test(n.data)) hits.push(n); }
+    hits.forEach(n => {
+      const p = n.parentNode; if (!p) return;
+      if (p.closest('option,select,textarea,script,style,title')) { n.data = n.data.replace(ICON_RE, '').replace(/^\s+/, ''); return; }
+      const f = document.createDocumentFragment(); let last = 0; ICON_RE.lastIndex = 0;
+      for (let m; (m = ICON_RE.exec(n.data));) {
+        if (m.index > last) f.append(n.data.slice(last, m.index));
+        const i = document.createElement('i'); i.className = 'mdi mdi-' + ICONS[m[1]] + ' dh-ic'; i.setAttribute('aria-hidden', 'true');
+        f.append(i); last = m.index + m[0].length;
+      }
+      if (last < n.data.length) f.append(n.data.slice(last));
+      p.replaceChild(f, n);
+    });
+  }
+  let icT = 0;
+  const iconSoon = () => { if (icT) return; icT = setTimeout(() => { icT = 0; document.querySelectorAll(HELPER).forEach(el => { if (!el.parentElement || !el.parentElement.closest(HELPER)) iconize(el); }); }, 60); };
+  new MutationObserver(iconSoon).observe(document.documentElement, {childList: true, subtree: true, characterData: true});
+  iconSoon();
   obs = new MutationObserver(muts => {
     if (preparing || !muts.some(matters)) return;
     clearTimeout(timer); timer = setTimeout(apply, 300);

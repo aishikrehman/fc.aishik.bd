@@ -230,7 +230,7 @@
       });
       // a button to open খানা নিরীক্ষা (the extension has its toolbar icon for this)
       const b = document.createElement('button');
-      b.type = 'button'; b.textContent = '🧾 খানা নিরীক্ষা';
+      b.type = 'button'; b.id = 'dh-fab'; b.innerHTML = '<i class="mdi mdi-clipboard-check-outline" aria-hidden="true" style="margin-right:6px"></i>খানা নিরীক্ষা';
       b.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147482000;padding:8px 14px;border:0;border-radius:20px;background:#14365f;color:#fff;font:14px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer';
       b.onclick = () => openAudit(null, true);
       // phone / tab / FC Browser: a bottom bar with big buttons instead of the small floating one

@@ -609,3 +609,7 @@ tr.dh-isrej td.dh-idcell,tr.dh-isrej td.dh-kncol{background:#fdf0f0}tr.dh-isedit
 #dh-stats{flex-wrap:wrap;align-items:center;row-gap:6px}
 #dh-mem-box .dh-chip2{border:1px solid #c7d2e0;background:#f4f7fb;color:#1f3b63;padding:3px 10px;margin-left:6px}
 #dh-mem-box .dh-chip2:hover{background:#e3edfb}
+
+/* the helper's icons: the site's own line icons in place of emoji pictures */
+.dh-ic{font-size:1.15em;line-height:1;vertical-align:-.14em;margin-right:4px;color:inherit;font-style:normal}
+.dh-ic:last-child{margin-right:0}
