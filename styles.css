@@ -576,3 +576,6 @@ tr.dh-isrej td.dh-idcell,tr.dh-isrej td.dh-kncol{background:#fdf0f0}tr.dh-isedit
 .dh-reg-row .w{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dh-reg-row input.w{border:1px solid #d6dbe3;border-radius:6px;padding:2px 6px;font:inherit;font-size:13px}
 .dh-reg-row select{max-width:160px}
+
+/* columns the user does not need (সুপারভাইজার) */
+.v-data-table.dh-dt .dh-hidecol{display:none!important}

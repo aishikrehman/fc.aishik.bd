@@ -229,6 +229,7 @@
     mark(L.act, 'dh-act');             // where the 🧾 চেক button goes
     mark(L.id, 'dh-idcell');           // আবেদন আইডি: stays fixed on the left when the table scrolls sideways
     mark(L.col, 'dh-colcell');         // collector: show the name only
+    mark(L.sup, 'dh-hidecol');         // সুপারভাইজার: always the same person (you) — hidden, the table is narrower
     mark(L.ver, 'dh-vercell');         // status chip colours
     table.closest('.v-data-table')?.classList.add('dh-dt');
     // application lists: one more column at the end, "চেক" — the helper's own check marks, apart from the site's যাচাই অবস্থা
