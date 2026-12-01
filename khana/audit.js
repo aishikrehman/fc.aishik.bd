@@ -450,6 +450,8 @@ ${P.length ? P.map((f, i) => `<tr><td>${toBn(i + 1)}</td><td><span class="sev s$
   // ───────── ⚖ মিলিয়ে দেখুন: this application and the ones it matches, side by side, in a new tab ─────────
   // equal values (what makes them match) are marked yellow, so the same person / number / household shows at a glance
   document.addEventListener('click', e => {
+    const all = e.target.closest('[data-cmp-ids]');            // ব্যাচ ও ওয়ার্ড → পারস্পরিক মিল: the row's own applications
+    if (all) { e.preventDefault(); openCompare(all.dataset.cmpIds.split(',').filter(Boolean)); return; }
     const b = e.target.closest('[data-cmp]');
     if (!b || !selected) return;
     e.preventDefault();
@@ -557,8 +559,13 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
       </table></div>
       <p class="muted">Whipple: ২৩–৬২ বছর বয়সীদের মধ্যে ০/৫-এ শেষ হওয়া বয়সের আধিক্য (১০০ = স্বাভাবিক; ১২৫+ আনুমানিক বয়স; ১৭৫+ খুবই আনুমানিক)।</p></div>
       <div class="card"><h2>আবেদনগুলোর পারস্পরিক মিল <span class="pill">${toBn(bf.length)}</span></h2>
-        ${bf.length ? `<div class="tbl-wrap"><table><thead><tr><th>আবেদন</th><th>তীব্রতা</th><th>নিয়ম</th><th>বিবরণ</th></tr></thead><tbody>
-          ${bf.sort((a, b) => b.w - a.w).map(f => `<tr><td><a href="#" data-open="${esc(f.id)}">${toBn(f.id)}</a></td><td><span class="chip sev-${f.sev}">${f.sev}</span></td><td>${f.code}</td><td>${esc(f.msg)}</td></tr>`).join('')}
+        ${bf.length ? `<div class="tbl-wrap"><table><thead><tr><th>আবেদন</th><th>তীব্রতা</th><th>নিয়ম</th><th>বিবরণ</th><th>তুলনা</th></tr></thead><tbody>
+          ${bf.sort((a, b) => b.w - a.w).map(f => {
+            // the applications this finding is about, side by side (only the ones checked in this browser can be shown)
+            const others = [...new Set([...(f.with || []), ...(f.pairs || []).map(p => p.id)])].filter(w => w !== f.id && apps[w]);
+            const cmp = others.length ? `<button type="button" class="cmp-b sm" data-cmp-ids="${esc([f.id, ...others].join(','))}" title="এই আবেদনগুলো পাশাপাশি — নতুন ট্যাবে">⚖ মিলিয়ে দেখুন</button>` : '<span class="muted">—</span>';
+            return `<tr><td><a href="#" data-open="${esc(f.id)}">${toBn(f.id)}</a></td><td><span class="chip sev-${f.sev}">${f.sev}</span></td><td>${f.code}</td><td>${esc(f.msg)}</td><td>${cmp}</td></tr>`;
+          }).join('')}
         </tbody></table></div>` : '<p class="muted">এখন পর্যন্ত যাচাই করা আবেদনগুলোর মধ্যে একই পরিচয় নম্বর, মোবাইল, হিসাব, পিতা-মাতা বা প্রায় হুবহু উত্তর পাওয়া যায়নি।</p>'}
       </div>`;
     $('#batch').querySelectorAll('[data-open]').forEach(a => a.onclick = e => { e.preventDefault(); selected = a.dataset.open; showTab('apps'); render(); });
@@ -689,6 +696,10 @@ td.mem{padding:0} td.mem table{border-collapse:collapse;width:100%} td.mem td{bo
     writeIndex();
     renderList(); renderDetail();
     if ($('#tab-batch').classList.contains('on')) renderBatch();
+    // its own tab (fc.bhata.gov.bd/khana-nirikkha#<id>): the address follows the open application, so a reload keeps it
+    if (window.__dhAuditTab && selected && decodeURIComponent(location.hash.slice(1)) !== selected) {
+      try { history.replaceState(null, '', '#' + encodeURIComponent(selected)); } catch (e) { /* ignore */ }
+    }
   }
 
   // opened from a list page as audit.html#<application id>

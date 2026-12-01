@@ -88,27 +88,34 @@
     wrap.style.display = 'flex';
     if (id) try { frame.contentWindow.location.hash = encodeURIComponent(id); } catch (e) { /* ignore */ }
   }
-  // খানা নিরীক্ষা in its OWN TAB (like the extension always did). The tab starts as about:blank from this page, so it
-  // shares this page's store (IndexedDB) and stays in step; it only shows — the hidden frame above does the reading.
-  // Opened straight from a click (browsers block tabs opened later); if a tab cannot be opened (blocked, or the
-  // FC Browser app), খানা নিরীক্ষা shows over the page instead.
-  let tab = null;
+  // খানা নিরীক্ষা in its OWN TAB, at a real address (fc.bhata.gov.bd/khana-nirikkha#<আবেদন আইডি>) — as many tabs as you
+  // like. The page there is the site's own (same login, same store), and the helper puts খানা নিরীক্ষা in it: by itself
+  // where the helper starts on every page (extension, userscript — so a reload keeps it), else this page writes it in
+  // (bookmark). It only shows; the hidden frame above does the reading. The FC Browser app shows it over the page.
+  const AUDIT_PATH = '/khana-nirikkha';
+  const auditDoc = async want => (await auditHtml()).replace(/<head>/i,
+    `<head><script>window.__dhAuditTab=1;window.__dhViewer=1;window.__DH_WANT=${JSON.stringify(want || '')};</script>`);
+  let tab = null;                                          // the newest খানা নিরীক্ষা tab: a 🧾 চেক click shows its result there
   function openAudit(id, viaClick) {
     if (window.FCApp) return showAudit(id);
-    if (tab && !tab.closed) {
-      try { if (id) tab.postMessage({dhSelect: id}, location.origin); tab.focus(); } catch (e) { /* ignore */ }
-      return;
+    if (id && tab && !tab.closed) {
+      try { tab.postMessage({dhSelect: id}, location.origin); tab.focus(); return; } catch (e) { /* gone: a new one */ }
     }
     let w = null;
-    try { w = window.open('', 'dh-khana-nirikkha'); } catch (e) { w = null; }
+    try { w = window.open(AUDIT_PATH + (id ? '#' + encodeURIComponent(id) : ''), '_blank'); } catch (e) { w = null; }
     if (!w) return showAudit(id);
     tab = w;
-    // the named tab may already hold খানা নিরীক্ষা (opened earlier from this page): then only select
-    try { if (w.__dhAuditTab) { if (id) w.postMessage({dhSelect: id}, location.origin); w.focus(); return; } } catch (e) { /* other origin: rewrite */ }
-    auditHtml().then(h => {
-      const head = `<script>window.__dhAuditTab=1;window.__dhViewer=1;window.__DH_WANT=${JSON.stringify(id || '')};</script>`;
-      try { w.document.open(); w.document.write(h.replace(/<head>/i, '<head>' + head)); w.document.close(); w.focus(); } catch (e) { tab = null; showAudit(id); }
-    });
+    if (document.documentElement.dataset.dhExt) return;   // the extension starts the helper there: it builds the page itself
+    // otherwise: once the site's page has loaded there, write খানা নিরীক্ষা in (unless the helper already did)
+    const t0 = Date.now();
+    const iv = setInterval(async () => {
+      let ready = false;
+      try { if (w.closed || w.__dhAuditTab) return clearInterval(iv); ready = w.location.pathname === AUDIT_PATH && w.document.readyState === 'complete'; } catch (e) { return clearInterval(iv); }
+      if (!ready || Date.now() - t0 < 2500) { if (Date.now() - t0 > 30000) clearInterval(iv); return; }
+      clearInterval(iv);
+      try { w.__dhAuditTab = 1; const d = await auditDoc(id); w.document.open(); w.document.write(d); w.document.close(); w.focus(); }
+      catch (e) { tab = null; showAudit(id); }
+    }, 300);
     if (!viaClick) { /* opened from a message: some browsers block it — the overlay above is the fallback */ }
   }
   async function reloadAudit() { if (!frame) return ensureAudit(); html = null; frame.srcdoc = await auditHtml(); }
@@ -207,6 +214,14 @@
     try {
       if (/^https?:/.test(BASE)) {
         try { const v = await (await fetch(BASE + 'web/version.json?t=' + Date.now(), {cache: 'no-store'})).json(); if (v && v.v) { V = window.__DH_VER = String(v.v); bust = '?v=' + encodeURIComponent(V); } } catch (e) { /* keep the time-based one */ }
+      }
+      if (location.pathname === AUDIT_PATH) {
+        if (window.__dhAuditTab) return;
+        window.__dhAuditTab = 1;
+        if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, {once: true}));
+        const d = await auditDoc(decodeURIComponent(location.hash.slice(1)));
+        document.open(); document.write(d); document.close();
+        return;
       }
       const listSeen = () => performance.getEntriesByType('resource').some(e => /\/family-card\/applications\/[a-z-]+\?/.test(e.name));
       await load('web/shim.js');
