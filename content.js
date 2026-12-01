@@ -1693,11 +1693,15 @@ ${list.map((x, n) => `<tr><td class="n">${toBn(n + 1)}</td><td><span class="mono
     try { await chrome.storage.local.set({kn_done: n}); } catch (err) { /* reloaded */ }
     apply();
   }
-  function checkInline(id) {
+  // one application's 🧾 চেক: its result (খানা নিরীক্ষা) opens as soon as the check is done
+  async function checkInline(id) {
     if (!id || knDone[id]) return;
     const r = rowById(id);
     if (r) { r.hidden = false; r.classList.add('dh-flash'); setTimeout(() => r.classList.remove('dh-flash'), 2400); }
-    batchCheck([id], {inline: true});
+    const before = (knIndex[id] || {}).at || 0;
+    if (batchRun) return batchCheck([id], {inline: true});      // waits its turn behind a running batch: no jump then
+    await batchCheck([id], {inline: true});
+    if (((knIndex[id] || {}).at || 0) > before) { try { chrome.runtime.sendMessage({type: 'knOpen', force: true, id}); } catch (err) { /* reloaded */ } }
   }
 
 
