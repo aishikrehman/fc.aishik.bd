@@ -6,7 +6,7 @@
 name: Extension
 on:
   push:
-    paths: ['manifest.json', '*.js', 'styles.css', 'web/**', 'khana/**', 'lib/**', 'scripts/build.sh', '.github/workflows/extension.yml']
+    paths: ['manifest.json', '*.js', 'styles.css', 'web/**', 'khana/**', 'lib/**', 'scripts/**', '.github/workflows/extension.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -26,9 +26,20 @@ jobs:
         if: ${{ env.AMO_JWT_ISSUER != '' }}
         run: |
           mkdir -p signed pack && cd pack && unzip -q ../dss-helper.zip && cd ..
-          npx --yes web-ext@8 sign --source-dir pack --artifacts-dir signed --channel unlisted \
-            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" --approval-timeout 900000
-          cp signed/*.xpi dss-helper.xpi
+          # a key pasted with a space or a line break at the end is refused ("Unknown JWT iss"): use it without them
+          ISS=$(printf %s "$AMO_JWT_ISSUER" | tr -d '[:space:]')
+          SEC=$(printf %s "$AMO_JWT_SECRET" | tr -d '[:space:]')
+          echo "issuer: ${#ISS} characters, starts with ${ISS%%:*}:; secret: ${#SEC} characters"
+          VER=$(node -p "require('./pack/manifest.json').version")
+          if npx --yes web-ext@8 sign --source-dir pack --artifacts-dir signed --channel unlisted \
+               --api-key "$ISS" --api-secret "$SEC" --approval-timeout 900000; then
+            cp signed/*.xpi dss-helper.xpi
+          else
+            # uploaded, but the wait for Mozilla broke off: fetch the signed file of this version from Mozilla's API
+            echo "web-ext sign did not finish — fetching version $VER from addons.mozilla.org"
+            node scripts/amo-fetch.mjs "$VER" dss-helper.xpi 20
+          fi
+          unzip -l dss-helper.xpi | grep -q 'META-INF/' && echo "dss-helper.xpi is signed"
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: extension
