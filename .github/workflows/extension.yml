@@ -26,8 +26,12 @@ jobs:
         if: ${{ env.AMO_JWT_ISSUER != '' }}
         run: |
           mkdir -p signed pack && cd pack && unzip -q ../dss-helper.zip && cd ..
+          # a key pasted with a space or a line break at the end is refused ("Unknown JWT iss"): use it without them
+          ISS=$(printf %s "$AMO_JWT_ISSUER" | tr -d '[:space:]')
+          SEC=$(printf %s "$AMO_JWT_SECRET" | tr -d '[:space:]')
+          echo "issuer: ${#ISS} characters, starts with ${ISS%%:*}:; secret: ${#SEC} characters"
           npx --yes web-ext@8 sign --source-dir pack --artifacts-dir signed --channel unlisted \
-            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" --approval-timeout 900000
+            --api-key "$ISS" --api-secret "$SEC" --approval-timeout 900000
           cp signed/*.xpi dss-helper.xpi
       - uses: softprops/action-gh-release@v2
         with:
