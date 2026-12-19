@@ -1,0 +1,40 @@
+# Builds the extension on every change and puts it on the "extension" release:
+#   dss-helper.zip — Chrome / Edge (unzip → chrome://extensions → Developer mode → Load unpacked)
+#   dss-helper.xpi — Firefox, desktop and Android. Signed by Mozilla when the repository has the secrets
+#                    AMO_JWT_ISSUER and AMO_JWT_SECRET (addons.mozilla.org → Developer Hub → Manage API Keys);
+#                    unsigned otherwise (then it installs only in Firefox Nightly/Developer/ESR with signing off).
+name: Extension
+on:
+  push:
+    paths: ['manifest.json', '*.js', 'styles.css', 'web/**', 'khana/**', 'lib/**', 'scripts/build.sh', '.github/workflows/extension.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: npx --yes web-ext@8 lint --self-hosted --ignore-files 'index.html' 'sync/**' 'scripts/**' 'README.md' 'CNAME'
+      - run: BUILD=${{ github.run_number }} sh scripts/build.sh && cp dist/dss-helper-*.zip dss-helper.zip && cp dss-helper.zip dss-helper.xpi
+      - name: Sign for Firefox (unlisted, only when the AMO keys are set)
+        if: ${{ env.AMO_JWT_ISSUER != '' }}
+        run: |
+          mkdir -p signed pack && cd pack && unzip -q ../dss-helper.zip && cd ..
+          npx --yes web-ext@8 sign --source-dir pack --artifacts-dir signed --channel unlisted \
+            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" --approval-timeout 900000
+          cp signed/*.xpi dss-helper.xpi
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: extension
+          name: DSS Helper extension
+          body: "dss-helper.zip — Chrome/Edge. dss-helper.xpi — Firefox (Android too)."
+          files: |
+            dss-helper.zip
+            dss-helper.xpi
+          make_latest: true

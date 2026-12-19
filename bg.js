@@ -27,10 +27,15 @@ async function safe(fn) {
   }
   return null;
 }
-const tabCreate = o => safe(() => chrome.tabs.create(o));
+// Firefox for Android has no windows and ignores tab positions: if a tab cannot be put at a place, open it plainly
+const tabCreate = async o => {
+  const t = await safe(() => chrome.tabs.create(o));
+  if (t || (o.index == null && o.windowId == null)) return t;
+  return safe(() => chrome.tabs.create({url: o.url, active: o.active}));
+};
 const tabUpdate = (id, o) => safe(() => chrome.tabs.update(id, o));
 const tabRemove = id => safe(() => chrome.tabs.remove(id));
-const winFocus = id => safe(() => chrome.windows.update(id, {focused: true}));
+const winFocus = id => (chrome.windows && id != null) ? safe(() => chrome.windows.update(id, {focused: true})) : Promise.resolve(null);
 const findAudit = async () => ((await safe(() => chrome.tabs.query({url: AUDIT + '*'}))) || [])[0];
 
 // exactly one খানা নিরীক্ষা page in the background, even when many check tabs finish at the same moment
