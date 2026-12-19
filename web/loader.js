@@ -292,6 +292,7 @@
       css('styles.css');
       await load('newtab.js');
       await load('content.js');
+      await load('khana/mdi.js');                          // the icon font, from inside the extension
       await load('khana/icons.js');                        // emoji pictures → the site's line icons
       await load('khana/sync.js');                         // notes and check summaries follow your fc.bhata account to every device
       ensureAudit().catch(() => { /* built again when খানা নিরীক্ষা is opened */ });

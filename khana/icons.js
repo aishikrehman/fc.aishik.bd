@@ -1,15 +1,14 @@
 // No emoji pictures in the helper: the site's own line icons (Material Design Icons) instead — on the fc.bhata pages
-// (where the icon font is already loaded) and on the খানা নিরীক্ষা page (which loads the same icon font).
+// (where the icon font is already loaded) and on the খানা নিরীক্ষা page and pages made as text, which carry their own
+// small copy of the font from inside the extension (khana/mdi.js, window.__DH_MDI_CSS — no download).
 (() => {
   if (window.__dhIcons) return; window.__dhIcons = true;
+  const FONT_CSS = window.__DH_MDI_CSS || '';
   const IC_CSS = '.dh-ic{font-size:1.15em;line-height:1;vertical-align:-.14em;margin-right:4px;color:inherit;font-style:normal}.dh-ic:last-child{margin-right:0}';
   if (window.__DH_ICONS_ALL) {
     // the খানা নিরীক্ষা page: only the icon font (the site's whole stylesheet would restyle the page's own boxes)
-    const l = document.createElement('link'); l.rel = 'stylesheet';
-    l.href = 'https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css';
-    document.head.appendChild(l);
     const st = document.createElement('style');
-    st.textContent = IC_CSS;
+    st.textContent = FONT_CSS + IC_CSS;
     document.head.appendChild(st);
   }
   const ICONS = {'🧾': 'clipboard-check-outline', '📋': 'clipboard-text-outline', '🏷': 'tag-outline', '📅': 'calendar-blank-outline',
@@ -56,7 +55,7 @@
       }
       return plain ? part.replace(ICON_RE, '') : part.replace(ICON_RE, (x, e) => '<i class="mdi mdi-' + ICONS[e] + ' dh-ic" aria-hidden="true"></i>');
     }).join('');
-    const head = '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css"><style>' + IC_CSS + '</style>';
+    const head = '<style>' + FONT_CSS + IC_CSS + '</style>';
     return /<head[^>]*>/i.test(out) ? out.replace(/<head[^>]*>/i, h => h + head) : head + out;
   };
   let icT = 0;

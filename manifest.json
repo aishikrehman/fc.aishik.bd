@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DSS-MIS Helper",
-  "version": "6.0",
+  "version": "6.1",
   "description": "ফ্যামিলি কার্ড (fc.bhata.gov.bd) সহায়ক — খানা নিরীক্ষা, সব আবেদন চেক, প্রিন্ট, নোট। Chrome ও Firefox (Android সহ)।",
   "browser_specific_settings": {
     "gecko": {
