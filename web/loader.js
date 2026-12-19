@@ -1,11 +1,12 @@
-// fc.aishik.bd loader — tapped as a bookmark on a logged-in fc.bhata.gov.bd page, or started on every page load by
-// the userscript (web/dss-helper.user.js, window.__DH_AUTO) so the helper is always on.
-// Loads the helper's own files (the same ones the Chrome extension uses) into this page. Everything runs in this
-// browser with your own fc.bhata.gov.bd login; nothing is sent to fc.aishik.bd — it only serves these files.
+// DSS Helper loader — started by the extension (launch.js) at the start of every fc.bhata.gov.bd page.
+// Runs in the page itself (it needs the site's Vue app and your own login) and adds the helper's other files, through
+// launch.js, from inside the extension. Nothing is downloaded from anywhere else; application data stays between this
+// browser and the government server.
 (() => {
   // only the page itself — never inside a frame (খানা নিরীক্ষা's own frame, print frames, …)
   if (window.top !== window) return;
-  const auto = !!(window.__DH_AUTO || (document.currentScript && document.currentScript.dataset.auto));
+  const auto = !!(window.__DH_AUTO || (document.currentScript && document.currentScript.dataset.auto) ||
+    (document.documentElement && document.documentElement.dataset.dhAuto));   // userscript: Firefox/Violentmonkey may run it sandboxed
   if (!/(^|\.)fc\.bhata\.gov\.bd$/.test(location.hostname)) {
     if (!auto) alert('DSS Helper: আগে fc.bhata.gov.bd খুলে লগইন করুন, তারপর এই বুকমার্কটি চাপুন।');
     return;
@@ -39,37 +40,97 @@
   };
   window.__dhFillOtp = code => { const b = otpBoxes(); if (b.length === 1) fillOtp(b[0], code); else if (b.length > 1) String(code).split('').forEach((d, k) => b[k] && fillOtp(b[k], d)); };
   if (!window.__dhOtpWatch) { window.__dhOtpWatch = 1; new MutationObserver(() => { clearTimeout(watchOtp.t); watchOtp.t = setTimeout(watchOtp, 300); }).observe(document.documentElement, {childList: true, subtree: true}); }
-  if (!auto && document.documentElement.dataset.dhHelper === 'ext') { alert('DSS Helper এক্সটেনশন এই ব্রাউজারে আগেই চালু আছে — বুকমার্ক লাগবে না।'); return; }
-  if (window.__dhWeb) { if (!auto && document.body) window.__dhWeb.toast('DSS Helper আগেই চালু আছে।'); return; }
+  if (window.__dhWeb) return;                               // already running on this page
+  const H0 = document.documentElement;
+  H0.dataset.dhLoaded = '1';
   const me = document.currentScript && document.currentScript.src;
-  const BASE = window.__DH_BASE = (me ? me.replace(/web\/loader\.js.*$/, '') : 'https://fc.aishik.bd/');
-  let V = window.__DH_VER = '5.27';
-  // every file of one version: web/version.json (changed by every publish, never cached) names it, so a new version
-  // runs on the very next page load everywhere — extension, bookmark, userscript and the FC Browser app
-  let bust = '?v=' + V + '.' + Math.floor(Date.now() / 600000);
-
-  const toast = t => {
+  const BASE = window.__DH_BASE = (me ? me.replace(/web\/loader\.js.*$/, '') : (H0.dataset.dhExtBase || ''));
+  // the extension's version (launch.js passes it): every file of one version, fresh after each extension update
+  let V = window.__DH_VER = ((me || '').match(/[?&]v=([^&#]+)/) || [])[1] || '6.0';
+  const bust = '?v=' + V;
+  // Running from the extension: its launcher (launch.js) adds each file from the extension's own side, where the
+  // site's security rule cannot block it. Without it (an old launcher), the page adds the files itself.
+  const viaExt = !!H0.dataset.dhExt && !!H0.dataset.dhExtBase && BASE === H0.dataset.dhExtBase;
+  let seq = 0;
+  const ask = (key, reply, data, ms) => new Promise((res, rej) => {
+    const id = 'dh' + Date.now().toString(36) + (++seq);
+    const t = setTimeout(() => { removeEventListener('message', h); rej(new Error('timeout ' + (data.path || ''))); }, ms);
+    const h = e => {
+      const r = e.source === window && e.data && e.data[reply];
+      if (!r || r.id !== id) return;
+      removeEventListener('message', h); clearTimeout(t);
+      res(r);
+    };
+    addEventListener('message', h);
+    window.postMessage({[key]: {...data, id}}, location.origin);
+  });
+  // fetch that gives up instead of waiting for ever
+  const fetchT = async (url, ms) => {
+    const ac = 'AbortController' in window ? new AbortController() : null;
+    const t = ac && setTimeout(() => ac.abort(), ms);
+    try {
+      const r = await fetch(url, ac ? {signal: ac.signal} : {});
+      if (!r.ok) throw new Error(r.status + ' ' + url.replace(/\?.*$/, ''));
+      return r;
+    } finally { if (t) clearTimeout(t); }
+  };
+  const getText = async path => {
+    if (viaExt) {
+      try { const r = await ask('dhExtFile', 'dhExtFileText', {path}, 15000); if (r.text != null) return r.text; } catch (e) { /* the page tries itself */ }
+    }
+    return (await fetchT(BASE + path + bust, 15000)).text();
+  };
+  const onBody = fn => { if (document.body) fn(); else document.addEventListener('DOMContentLoaded', fn, {once: true}); };
+  const toast = t => onBody(() => {
     const d = document.createElement('div');
     d.textContent = t;
     d.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2147483647;background:#14365f;color:#fff;padding:9px 16px;border-radius:10px;font:15px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)';
     document.body.appendChild(d); setTimeout(() => d.remove(), 3500);
+  });
+  const loadHere = (url, ms) => new Promise((res, rej) => {
+    const s = document.createElement('script');
+    let over = false;
+    const t = setTimeout(() => { over = true; s.remove(); rej(new Error('timeout')); }, ms);
+    s.charset = 'utf-8';
+    s.src = url;
+    s.onload = () => { if (!over) { clearTimeout(t); res(); } };
+    s.onerror = () => { if (!over) { clearTimeout(t); s.remove(); rej(new Error('load')); } };
+    document.documentElement.appendChild(s);
+  });
+  // one script, in order; a failed one is tried once more
+  const load = async src => {
+    for (let k = 0; k < 2; k++) {
+      if (viaExt) {
+        try { const r = await ask('dhExtLoad', 'dhExtLoaded', {path: src, query: bust, kind: 'js'}, 15000); if (r.ok) return; } catch (e) { /* below */ }
+      }
+      try { return await loadHere(BASE + src + bust, 15000); } catch (e) { /* once more */ }
+    }
+    throw new Error(src);
   };
-  const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = BASE + src + bust; s.onload = res; s.onerror = () => rej(new Error(src)); document.documentElement.appendChild(s); });
-  const css = href => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + href + bust; document.head.appendChild(l); };
+  const css = href => {
+    const here = () => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + href + bust; (document.head || document.documentElement).appendChild(l); };
+    if (viaExt) ask('dhExtLoad', 'dhExtLoaded', {path: href, query: bust, kind: 'css'}, 15000).then(r => { if (!r.ok) here(); }, here);
+    else here();
+  };
 
   // ───────── the খানা নিরীক্ষা page, in a frame over the list (the extension opens it as its own tab) ─────────
   let frame = null, wrap = null, html = null;
   async function auditHtml() {
     if (html) return html;
-    const t = await (await fetch(BASE + 'khana/audit.html' + bust)).text();
+    const t = await getText('khana/audit.html');
     html = t
       .replace(/<head>/i, `<head><base href="${BASE}khana/"><script>window.__DH_BASE=${JSON.stringify(BASE)};<\/script><script src="${BASE}web/shim.js${bust}"><\/script>`)
       .replace(/(<script src="[^"?]+)(")/g, `$1${bust}$2`)
       .replace(/(<link rel="stylesheet" href="[^"?]+)(")/g, `$1${bust}$2`);   // its stylesheet too: a new version shows at once
     return html;
   }
-  async function ensureAudit() {
-    if (frame) return frame;
+  let building = null;                                    // two quick calls must not build two frames
+  function ensureAudit() {
+    if (frame) return Promise.resolve(frame);
+    if (!building) building = buildAudit().catch(e => { building = null; frame = null; if (wrap) wrap.remove(); wrap = null; throw e; });
+    return building;
+  }
+  async function buildAudit() {
     wrap = document.createElement('div');
     wrap.id = 'dh-web-audit';
     wrap.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#fff;display:none;flex-direction:column';
@@ -77,15 +138,15 @@
     bar.style.cssText = 'display:flex;align-items:center;gap:10px;padding:6px 12px;background:#14365f;color:#fff;font:15px system-ui,sans-serif';
     bar.innerHTML = '<b style="flex:1">খানা নিরীক্ষা</b><button type="button" style="font:inherit;padding:4px 14px;border:0;border-radius:8px;background:#fff;color:#14365f;cursor:pointer">✕ তালিকায় ফিরুন</button>';
     bar.querySelector('button').onclick = () => { wrap.style.display = 'none'; };
-    frame = document.createElement('iframe');
-    frame.style.cssText = 'flex:1;border:0;width:100%';
-    frame.srcdoc = await auditHtml();
-    wrap.append(bar, frame);
+    const f = document.createElement('iframe');
+    f.style.cssText = 'flex:1;border:0;width:100%';
+    f.srcdoc = await auditHtml();
+    wrap.append(bar, f);
     document.body.appendChild(wrap);
-    return frame;
+    return (frame = f);
   }
   async function showAudit(id) {
-    await ensureAudit();
+    try { await ensureAudit(); } catch (e) { toast('খানা নিরীক্ষা খোলা যায়নি — ইন্টারনেট দেখে আবার চাপুন।'); return; }
     wrap.style.display = 'flex';
     if (id) try { frame.contentWindow.location.hash = encodeURIComponent(id); } catch (e) { /* ignore */ }
   }
@@ -119,7 +180,7 @@
     }, 300);
     if (!viaClick) { /* opened from a message: some browsers block it — the overlay above is the fallback */ }
   }
-  async function reloadAudit() { if (!frame) return ensureAudit(); html = null; frame.srcdoc = await auditHtml(); }
+  async function reloadAudit() { if (!frame) return ensureAudit(); html = null; try { frame.srcdoc = await auditHtml(); } catch (e) { /* keep the old one */ } }
   // ───────── phones / tabs: the site's lists stay TABLES ─────────
   // On a narrow screen the site turns each list into cards (no header, no columns), and then the helper's চেক column,
   // filters and marks have nowhere to go. The table is kept a table (it scrolls sideways), so everything matches the PC.
@@ -143,7 +204,7 @@
   function appBar() {
     if (document.getElementById('dh-appbar')) return;
     const Z = 'dh_zoom';
-    let zoom = +(localStorage.getItem(Z) || 1);
+    let zoom = (() => { try { return +(localStorage.getItem(Z) || 1) || 1; } catch (e) { return 1; } })();
     const setZoom = v => { zoom = Math.min(1.6, Math.max(0.8, Math.round(v * 10) / 10)); document.body.style.zoom = zoom; try { localStorage.setItem(Z, zoom); } catch (e) { /* ignore */ } };
     if (zoom !== 1) setZoom(zoom);
     const go = path => {
@@ -207,15 +268,12 @@
     update();
     new MutationObserver(() => { clearTimeout(update.t); update.t = setTimeout(update, 400); }).observe(document.body, {childList: true, subtree: true});
   }
-  window.__dhWeb = {ensureAudit, showAudit, openAudit, reloadAudit, toast, keepTables, appBar};
+  window.__dhWeb = {ensureAudit: () => ensureAudit().catch(() => null), showAudit, openAudit, reloadAudit, toast, keepTables, appBar};
   // the extension's toolbar button
   window.addEventListener('message', e => { if (e.source === window && e.data && e.data.dhShowAudit) openAudit(); });
 
   (async () => {
     try {
-      if (/^https?:/.test(BASE)) {
-        try { const v = await (await fetch(BASE + 'web/version.json?t=' + Date.now(), {cache: 'no-store'})).json(); if (v && v.v) { V = window.__DH_VER = String(v.v); bust = '?v=' + encodeURIComponent(V); } } catch (e) { /* keep the time-based one */ }
-      }
       if (location.pathname === AUDIT_PATH) {
         if (window.__dhAuditTab) return;
         window.__dhAuditTab = 1;
@@ -236,7 +294,7 @@
       await load('content.js');
       await load('khana/icons.js');                        // emoji pictures → the site's line icons
       await load('khana/sync.js');                         // notes and check summaries follow your fc.bhata account to every device
-      ensureAudit();
+      ensureAudit().catch(() => { /* built again when খানা নিরীক্ষা is opened */ });
       // On a phone/tab a reload switches the helper off (Chrome there runs no add-ons), so avoid accidental reloads:
       // no pull-down-to-refresh, and a warning before leaving while a check is still running
       document.documentElement.style.overscrollBehaviorY = 'contain';
@@ -261,7 +319,17 @@
       if (!auto || missed) setTimeout(() => { const s = [...document.querySelectorAll('button')].find(x => /অনুসন্ধান/.test(x.textContent)); if (s) s.click(); }, 600);
       if (!auto) toast('✔ DSS Helper চালু হয়েছে');
     } catch (e) {
-      if (document.body) toast('DSS Helper চালু করা যায়নি: ' + e.message);
+      delete document.documentElement.dataset.dhLoaded;
+      console.warn('DSS Helper:', e);
+      onBody(() => {
+        const d = document.createElement('div');
+        d.setAttribute('role', 'alert');
+        d.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483647;max-width:92vw;background:#7a1d1d;color:#fff;padding:10px 14px;border-radius:12px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center';
+        d.innerHTML = '<span></span><button type="button" style="font:inherit;border:0;border-radius:8px;padding:4px 12px;background:#fff;color:#7a1d1d;cursor:pointer">রিফ্রেশ</button>';
+        d.firstChild.textContent = 'DSS Helper চালু করা যায়নি (' + (e && e.message || e) + ') — ইন্টারনেট দেখে রিফ্রেশ করুন।';
+        d.lastChild.onclick = () => location.reload();
+        document.body.appendChild(d);
+      });
     }
   })();
 })();

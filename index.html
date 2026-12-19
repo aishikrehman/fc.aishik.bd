@@ -27,62 +27,31 @@
 <body>
 <main>
   <h1>DSS Helper</h1>
-  <p class="sub">ফ্যামিলি কার্ড (fc.bhata.gov.bd) সহায়ক — খানা নিরীক্ষা, সব আবেদন চেক, প্রিন্ট, নোট। এক্সটেনশন ছাড়াই, যেকোনো ব্রাউজারে: ট্যাব, মোবাইল বা পিসি।</p>
+  <p class="sub">ফ্যামিলি কার্ড (fc.bhata.gov.bd) সহায়ক — খানা নিরীক্ষা, সব আবেদন চেক, প্রিন্ট, নোট। Chrome ও Firefox এক্সটেনশন (Firefox Android-সহ)।</p>
 
   <section>
-    <h2>কীভাবে কাজ করে</h2>
-    <p>fc.bhata.gov.bd-তে লগইন করে বুকমার্কটি চাপলে সহায়কটি <b>ওই পাতার ভেতরেই</b> চালু হয় — আপনার নিজের লগইনে। আবেদনের তথ্য শুধু আপনার ডিভাইস আর সরকারি সার্ভারের মধ্যেই থাকে; এই সাইটে (fc.aishik.bd) কিছুই আসে না, এখান থেকে শুধু সহায়কের কোড যায়।</p>
-    <p class="note">চেকের ফল ও নোট প্রতিটি ডিভাইসের ব্রাউজারে আলাদা জমা থাকে।</p>
+    <h2>Firefox (পিসি ও Android)</h2>
+    <ol>
+      <li>Firefox-এ এই লিংক খুলুন: <a href="https://github.com/aishikrehman/fc.aishik.bd/releases/download/extension/dss-helper.xpi"><b>dss-helper.xpi</b></a> → <b>Add</b> (যোগ করুন)।</li>
+      <li>fc.bhata.gov.bd খুলে লগইন করুন — সহায়ক নিজেই চালু হবে।</li>
+    </ol>
+    <p class="note">Android-এ Firefox 128 বা নতুন লাগবে। "এই অ্যাড-অন যাচাই করা যায়নি" দেখালে ফাইলটি এখনো Mozilla-র সই পায়নি — তখন Firefox Nightly ব্যবহার করুন (about:config → <code>xpinstall.signatures.required</code> = false), অথবা সই করা নতুন ফাইলের জন্য অপেক্ষা করুন।</p>
   </section>
 
   <section>
-    <h2>মোবাইলে: FC Browser অ্যাপ</h2>
-    <p>fc.bhata.gov.bd-র জন্য আলাদা একটি ছোট অ্যাপ — খুললেই সাইট আসে আর সহায়ক সবসময় চালু থাকে (রিফ্রেশের পরেও)। পিসির এক্সটেনশনের মতো একই কোড, একই সুবিধা, নোট ও চিহ্ন সিঙ্ক হয়।</p>
+    <h2>Chrome / Edge (পিসি)</h2>
     <ol>
-      <li>ফোনে এই লিংক থেকে নামান: <a href="https://github.com/aishikrehman/fc.aishik.bd/releases/download/fc-browser/fc-browser.apk"><b>fc-browser.apk</b></a></li>
-      <li>ফাইলটি খুলে <b>Install</b> চাপুন (প্রথমবার "অজানা উৎস থেকে ইনস্টল" অনুমতি চাইতে পারে)।</li>
-      <li>FC Browser খুলে লগইন করুন। প্রিন্ট করলে ফোনের নিজের প্রিন্ট/PDF অপশন আসবে।</li>
+      <li>নামান: <a href="https://github.com/aishikrehman/fc.aishik.bd/releases/download/extension/dss-helper.zip"><b>dss-helper.zip</b></a> → একটি ফোল্ডারে আনজিপ করুন।</li>
+      <li><code>chrome://extensions</code> খুলুন → ডানে <b>Developer mode</b> চালু করুন → <b>Load unpacked</b> → আনজিপ করা ফোল্ডারটি দিন।</li>
+      <li>fc.bhata.gov.bd খুলে লগইন করুন।</li>
     </ol>
-    <p class="note">সরকারি ট্যাবে অ্যাপ বসানো না গেলে নিচের বুকমার্ক ব্যবহার করুন — একই সহায়ক।</p>
+    <p class="note">নতুন ভার্সন এলে একই ফোল্ডারে নতুন ফাইল আনজিপ করে <code>chrome://extensions</code>-এ ↻ চাপুন। জমানো ফল ও নোট থেকে যায়।</p>
   </section>
 
   <section>
-    <h2>সবসময় চালু রাখুন (সুপারিশকৃত)</h2>
-    <p>একটি ছোট "ইউজারস্ক্রিপ্ট" বসালে fc.bhata.gov.bd খুললেই সহায়ক নিজে থেকে চালু হয় — রিফ্রেশ বা লগইনের পরেও; বুকমার্ক চাপতে হয় না।</p>
-    <ol>
-      <li><b>ট্যাব / মোবাইল (Android):</b> Play Store থেকে <b>Firefox</b> নিন → মেনু ⋮ → Add-ons → <b>Violentmonkey</b> (বা Tampermonkey) যোগ করুন।<br><span class="note">Android-এর Chrome-এ অ্যাড-অন চলে না; তাই Firefox। Microsoft Edge (Android)-এও Tampermonkey পাওয়া গেলে সেটিও চলবে।</span></li>
-      <li><b>পিসি:</b> DSS Helper এক্সটেনশন থাকলে কিছু লাগবে না। নইলে ব্রাউজারে Tampermonkey/Violentmonkey যোগ করুন।</li>
-      <li>তারপর এই লিংকে চাপুন → <b>Install</b>: <a href="web/dss-helper.user.js">DSS Helper ইউজারস্ক্রিপ্ট</a></li>
-      <li>এবার fc.bhata.gov.bd খুলে লগইন করুন — সহায়ক নিজেই চালু হবে। আপডেট নিজে থেকেই আসে।</li>
-    </ol>
-  </section>
-
-  <section>
-    <h2>পিসিতে বুকমার্ক (Chrome / Edge / Firefox)</h2>
-    <ol>
-      <li>বুকমার্ক বার দেখান (Ctrl+Shift+B)।</li>
-      <li>এই বোতামটি টেনে বুকমার্ক বারে ছেড়ে দিন: <a class="bm" id="bm" href="#">DSS Helper</a></li>
-      <li>fc.bhata.gov.bd-তে লগইন করে আবেদনের তালিকা খুলুন → বুকমার্কটি চাপুন।</li>
-    </ol>
-  </section>
-
-  <section>
-    <h2>ট্যাব / মোবাইলে (Android Chrome)</h2>
-    <ol>
-      <li>নিচের কোডটি কপি করুন: <br><textarea id="code" readonly></textarea><br><button type="button" id="copy">কোড কপি করুন</button></li>
-      <li>এই পাতাটি বুকমার্ক করুন (⋮ → ☆)। তারপর বুকমার্কটি এডিট করুন: নাম দিন <code>DSS</code>, আর URL-এর জায়গায় কপি করা কোডটি বসান।</li>
-      <li>fc.bhata.gov.bd-তে লগইন করে তালিকা খুলুন → ঠিকানার ঘরে <code>DSS</code> লিখুন → নিচে বুকমার্কটি (☆ DSS) দেখা গেলে সেটিতে চাপুন।</li>
-    </ol>
-    <p class="note">টিপস: লগইন পাতা খুলেই বুকমার্কটি চাপুন — তারপর লগইন ও সাইটের ভেতরে যেকোনো পাতায় যাওয়া-আসায় সহায়ক চালুই থাকে। শুধু পুরো পাতা রিফ্রেশ করলে বন্ধ হয় (তখন আবার চাপুন; জমানো ফল ও নোট থেকে যায়)। সহায়ক চালু থাকলে নিচে টানলে আর ভুলে রিফ্রেশ হয় না, আর চেক চলার সময় পাতা ছাড়তে চাইলে সতর্ক করে।</p>
+    <h2>তথ্য কোথায় থাকে</h2>
+    <p>সহায়ক আপনার ব্রাউজারে, আপনার নিজের fc.bhata.gov.bd লগইনেই চলে। আবেদনের তথ্য শুধু আপনার ডিভাইস আর সরকারি সার্ভারের মধ্যেই থাকে; সহায়কের সব কোড এক্সটেনশনের ভেতরেই আছে, বাইরে থেকে কিছু নামায় না।</p>
   </section>
 </main>
-<script>
-  const base = location.origin + location.pathname.replace(/[^/]*$/, '');
-  const code = "javascript:(function(){var s=document.createElement('script');s.src='" + base + "web/loader.js?'+Date.now();document.body.appendChild(s)})()";
-  document.getElementById('bm').href = code;
-  document.getElementById('bm').onclick = e => { e.preventDefault(); alert('এটি চাপবেন না — বুকমার্ক বারে টেনে নিয়ে যান। তারপর fc.bhata.gov.bd-তে গিয়ে চাপুন।'); };
-  const ta = document.getElementById('code'); ta.value = code;
-  document.getElementById('copy').onclick = async () => { try { await navigator.clipboard.writeText(code); } catch (e) { ta.select(); document.execCommand('copy'); } document.getElementById('copy').textContent = '✔ কপি হয়েছে'; };
-</script>
 </body>
 </html>
