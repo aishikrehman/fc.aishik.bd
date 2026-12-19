@@ -13,3 +13,5 @@ One browser extension for **Chrome/Edge** and **Firefox (desktop and Android, 12
 How it runs: `launch.js` (content script) adds `web/loader.js` from the extension into the page; the loader asks
 `launch.js` to add every other file, so the site's own security rules cannot block them. `web/shim.js` gives the
 page-side code `chrome.storage` (IndexedDB) and messaging; `bg.js` opens tabs and handles the toolbar button.
+- Icons: `khana/mdi.js` holds only the Material Design Icons the helper uses (a ~2 KB font, no CDN). After using a
+  new `mdi-<name>` icon, run `scripts/mdi-subset.py` again (steps at the top of that file).

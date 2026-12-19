@@ -13,7 +13,7 @@ rm -f "$OUT"
 TMP=$(mktemp -d)
 cp -r manifest.json bg.js launch.js everify.js content.js newtab.js styles.css web khana lib "$TMP/"
 sed -i "0,/\"version\": *\"[^\"]*\"/s//\"version\": \"$V\"/" "$TMP/manifest.json"
-(cd "$TMP" && zip -qr -X "$OUT" . -x '*.DS_Store')
+(cd "$TMP" && zip -qr -X -D "$OUT" . -x '*.DS_Store')
 rm -rf "$TMP"
 cp "$OUT" "dist/dss-helper-$V.xpi"
 echo "$OUT"
